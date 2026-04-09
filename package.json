@@ -183,6 +183,7 @@
       "src/types.ts"
     ],
     "setupFiles": [
+      "<rootDir>/jest.setup.js",
       "raf/polyfill",
       "jest-date-mock"
     ],

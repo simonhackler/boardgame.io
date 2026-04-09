@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/stop.js\"",
+            "statusMessage": "Running repo tests",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}
