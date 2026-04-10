@@ -7,10 +7,10 @@
  */
 
 import React from 'react';
-import Cookies from 'react-cookies';
 import Lobby from './react';
 import Enzyme from 'enzyme';
 import Adapter from 'enzyme-adapter-react-16';
+import { removeCookie, saveCookie } from './cookie';
 
 /* mock server requests */
 global.fetch = jest
@@ -153,7 +153,7 @@ describe('lobby', () => {
   describe('refresh during game', () => {
     beforeEach(async () => {
       // initial state = phase 'play'
-      Cookies.save(
+      saveCookie(
         'lobbyState',
         {
           phase: 'play',
@@ -164,7 +164,7 @@ describe('lobby', () => {
       lobby = Enzyme.mount(<Lobby gameComponents={components} />);
     });
     afterEach(() => {
-      Cookies.remove('lobbyState', { path: '/' });
+      removeCookie('lobbyState', { path: '/' });
     });
     test('reset phase to list', async () => {
       expect(lobby.instance().state.phase).toBe('list');
@@ -192,7 +192,7 @@ describe('lobby', () => {
     });
 
     test('refresh starts when component mounts and cookie state sends us to LIST', () => {
-      Cookies.save(
+      saveCookie(
         'lobbyState',
         {
           phase: 'list',
@@ -207,7 +207,7 @@ describe('lobby', () => {
     });
 
     test('refresh stops when transitioning from LIST to PLAY', () => {
-      Cookies.save(
+      saveCookie(
         'lobbyState',
         {
           phase: 'list',
@@ -259,7 +259,7 @@ describe('lobby', () => {
     const spyClient = jest.fn();
     beforeEach(async () => {
       // initial state = logged-in as 'Bob'
-      Cookies.save(
+      saveCookie(
         'lobbyState',
         {
           phase: 'list',
@@ -278,7 +278,7 @@ describe('lobby', () => {
 
     afterEach(() => {
       spyClient.mockReset();
-      Cookies.remove('lobbyState', { path: '/' });
+      removeCookie('lobbyState', { path: '/' });
     });
 
     describe('creating a match', () => {

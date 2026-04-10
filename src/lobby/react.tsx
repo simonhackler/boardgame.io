@@ -7,7 +7,6 @@
  */
 
 import React from 'react';
-import Cookies from 'react-cookies';
 import PropTypes from 'prop-types';
 import type { DebugOpt } from '../client/client';
 import { Client } from '../client/react';
@@ -21,6 +20,7 @@ import type { MatchOpts } from './match-instance';
 import LobbyMatchInstance from './match-instance';
 import LobbyCreateMatchForm from './create-match-form';
 import type { LobbyAPI } from '../types';
+import { loadCookie, saveCookie } from './cookie';
 
 enum LobbyPhases {
   ENTER = 'enter',
@@ -123,7 +123,12 @@ class Lobby extends React.Component<LobbyProps, LobbyState> {
   }
 
   componentDidMount() {
-    const cookie = Cookies.load('lobbyState') || {};
+    const cookie =
+      loadCookie<{
+        phase?: LobbyPhases;
+        playerName?: string;
+        credentialStore?: { [playerName: string]: string };
+      }>('lobbyState') || {};
     if (cookie.phase && cookie.phase === LobbyPhases.PLAY) {
       cookie.phase = LobbyPhases.LIST;
     }
@@ -152,7 +157,7 @@ class Lobby extends React.Component<LobbyProps, LobbyState> {
         playerName: name,
         credentialStore: this.state.credentialStore,
       };
-      Cookies.save('lobbyState', cookie, { path: '/' });
+      saveCookie('lobbyState', cookie, { path: '/' });
     }
     if (prevProps.refreshInterval !== this.props.refreshInterval) {
       this._startRefreshInterval();
