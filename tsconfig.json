@@ -10,5 +10,6 @@
     "jsx": "react",
     "skipLibCheck": true,
     "plugins": [{ "transform": "ts-transformer-imports" }]
-  }
+  },
+  "exclude": ["dist", "node_modules"]
 }

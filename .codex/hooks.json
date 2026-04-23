@@ -5,9 +5,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/stop.js\"",
-            "statusMessage": "Running repo tests",
-            "timeout": 600
+            "command": "uvx --isolated --from \"git+https://github.com/simonhackler/agent-hook-runner.git\" agents-hook-runner \"$(git rev-parse --show-toplevel)/.codex/workflow.yaml\" --hook",
+            "statusMessage": "Running boardgame.io repository checks",
+            "timeout": 3600
           }
         ]
       }

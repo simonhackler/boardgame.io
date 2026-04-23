@@ -1,0 +1,60 @@
+name: boardgameio-phase-0
+target: codex-stop
+fail_strategy: collect-all
+
+steps:
+  - id: lint
+    description: Run boardgame.io lint checks
+    run: npm
+    args:
+      - run
+      - lint
+    cwd: "{{ cwd }}/boardgamesio-private"
+    timeout_seconds: 900
+    env:
+      FORCE_COLOR: "true"
+    on_error: Lint failed. Fix the reported issues before continuing.
+  - id: ts
+    description: Run boardgame.io TypeScript checks
+    run: npm
+    args:
+      - run
+      - ts
+    cwd: "{{ cwd }}/boardgamesio-private"
+    timeout_seconds: 900
+    env:
+      FORCE_COLOR: "true"
+    on_error: TypeScript checks failed. Fix the reported issues before continuing.
+  - id: test
+    description: Run boardgame.io test suite
+    run: npm
+    args:
+      - run
+      - test
+    cwd: "{{ cwd }}/boardgamesio-private"
+    timeout_seconds: 1800
+    env:
+      FORCE_COLOR: "true"
+    on_error: Tests failed. Fix the regressions before continuing.
+  - id: build
+    description: Build the boardgame.io packages
+    run: npm
+    args:
+      - run
+      - build
+    cwd: "{{ cwd }}/boardgamesio-private"
+    timeout_seconds: 1800
+    env:
+      FORCE_COLOR: "true"
+    on_error: Build failed. Fix the package build before continuing.
+  - id: proxydirs
+    description: Generate boardgame.io subpackage proxy directories
+    run: npm
+    args:
+      - run
+      - proxydirs
+    cwd: "{{ cwd }}/boardgamesio-private"
+    timeout_seconds: 300
+    env:
+      FORCE_COLOR: "true"
+    on_error: Proxy directory generation failed. Fix the package layout before continuing.

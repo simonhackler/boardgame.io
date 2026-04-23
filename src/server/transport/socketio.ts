@@ -8,7 +8,6 @@
 
 import type { CorsOptions } from 'cors';
 import IO from 'koa-socket-2';
-import type IOTypes from 'socket.io';
 import type { ServerOptions as HttpsOptions } from 'https';
 import PQueue from 'p-queue';
 import { Master } from '../../master/master';
@@ -25,7 +24,24 @@ import { InMemoryPubSub } from './pubsub/in-memory-pub-sub';
 const PING_TIMEOUT = 20 * 1e3;
 const PING_INTERVAL = 10 * 1e3;
 
-const emit = (socket: IOTypes.Socket, { type, args }: TransportData) => {
+interface IOSocket {
+  id: string;
+  emit(type: string, ...args: any[]): void;
+  on(type: string, callback: (...args: any[]) => void): void;
+  join(roomID: string): void;
+}
+
+interface IONamespace {
+  on(type: 'connection', callback: (socket: IOSocket) => void): void;
+}
+
+interface IOServer {
+  of(namespace: string): IONamespace;
+}
+
+type IOServerOptions = Record<string, unknown>;
+
+const emit = (socket: IOSocket, { type, args }: TransportData) => {
   socket.emit(type, ...args);
 };
 
@@ -39,7 +55,7 @@ function getPubSubChannelId(matchID: string): string {
  */
 export const TransportAPI = (
   matchID: string,
-  socket: IOTypes.Socket,
+  socket: IOSocket,
   filterPlayerView: any,
   pubSub: GenericPubSub<IntermediateTransportData>
 ): MasterTransport => {
@@ -59,7 +75,7 @@ export const TransportAPI = (
 
 export interface SocketOpts {
   https?: HttpsOptions;
-  socketOpts?: IOTypes.ServerOptions;
+  socketOpts?: IOServerOptions;
   socketAdapter?: any;
   pubSub?: GenericPubSub<IntermediateTransportData>;
 }
@@ -67,7 +83,7 @@ export interface SocketOpts {
 interface Client {
   matchID: string;
   playerID: string;
-  socket: IOTypes.Socket;
+  socket: IOSocket;
   credentials: string | undefined;
 }
 
@@ -80,7 +96,7 @@ export class SocketIO {
   protected perMatchQueue: Map<string, PQueue>;
   private readonly https: HttpsOptions;
   private readonly socketAdapter: any;
-  private readonly socketOpts: IOTypes.ServerOptions;
+  private readonly socketOpts: IOServerOptions;
   protected pubSub: GenericPubSub<IntermediateTransportData>;
 
   constructor({ https, socketAdapter, socketOpts, pubSub }: SocketOpts = {}) {
@@ -149,7 +165,7 @@ export class SocketIO {
   }
 
   init(
-    app: Server.App & { _io?: IOTypes.Server },
+    app: Server.App & { _io?: IOServer },
     games: Game[],
     origins: CorsOptions['origin'] = []
   ) {
@@ -175,7 +191,7 @@ export class SocketIO {
       const nsp = app._io.of(game.name);
       const filterPlayerView = getFilterPlayerView(game);
 
-      nsp.on('connection', (socket: IOTypes.Socket) => {
+      nsp.on('connection', (socket: IOSocket) => {
         socket.on('update', async (...args: Parameters<Master['onUpdate']>) => {
           const [action, stateID, matchID, playerID] = args;
           const master = new Master(

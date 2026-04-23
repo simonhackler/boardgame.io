@@ -7,7 +7,6 @@
  */
 
 import { SocketIOTransport } from './socketio';
-import type * as ioNamespace from 'socket.io-client';
 import { makeMove } from '../../core/action-creators';
 import type { Master } from '../../master/master';
 import type { ChatMessage, State } from '../../types';
@@ -52,7 +51,10 @@ test('defaults', () => {
 });
 
 class TransportAdapter extends SocketIOTransport {
-  declare socket: ioNamespace.Socket & {
+  declare socket: {
+    emit(type: string, ...args: any[]): void;
+    on(type: string, callback: (...args: any[]) => void): void;
+    close(): void;
     io: { engine: any };
   };
 

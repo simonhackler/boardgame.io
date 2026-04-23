@@ -6,9 +6,8 @@
  * https://opensource.org/licenses/MIT.
  */
 
-import * as ioNamespace from 'socket.io-client';
-
-const io = ioNamespace.default;
+const ioNamespace = require('socket.io-client');
+const io = ioNamespace.default || ioNamespace;
 
 import type { Master } from '../../master/master';
 import { Transport } from './transport';
@@ -24,9 +23,14 @@ import type {
   ChatMessage,
 } from '../../types';
 
-type SocketOpts = Partial<
-  ioNamespace.SocketOptions & ioNamespace.ManagerOptions
->;
+type SocketOpts = Record<string, unknown>;
+
+interface SocketLike {
+  emit(type: string, ...args: any[]): void;
+  on(type: string, callback: (...args: any[]) => void): void;
+  close(): void;
+  io?: any;
+}
 
 interface SocketIOOpts {
   server?: string;
@@ -45,7 +49,7 @@ type SocketIOTransportOpts = TransportOpts &
  */
 export class SocketIOTransport extends Transport {
   server: string;
-  socket: ioNamespace.Socket;
+  socket: SocketLike;
   socketOpts: SocketOpts;
 
   /**
