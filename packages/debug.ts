@@ -6,6 +6,9 @@
  * https://opensource.org/licenses/MIT.
  */
 
-import Debug from '../src/client/debug/Debug.svelte';
+import type { ComponentType } from 'svelte';
+import RawDebug from '../src/client/debug/Debug.svelte';
+
+const Debug = RawDebug as unknown as ComponentType;
 
 export { Debug };

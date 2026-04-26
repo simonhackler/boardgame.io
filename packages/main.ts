@@ -16,15 +16,29 @@ import { MCTSBot } from '../src/ai/mcts-bot';
 import { Local } from '../src/client/transport/local';
 import { SocketIO } from '../src/client/transport/socketio';
 
-export {
-  Client,
-  Local,
-  MCTSBot,
-  RandomBot,
-  ReactClient,
-  ReactNativeClient,
-  Simulate,
-  SocketIO,
-  Step,
-  TurnOrder,
-};
+export { Client, Local, MCTSBot, RandomBot, ReactClient, ReactNativeClient };
+export { Simulate, SocketIO, Step, TurnOrder };
+export type {
+  ActionError,
+  ActionResult,
+  ActivePlayers,
+  ActivePlayersArg,
+  ChatMessage,
+  Ctx,
+  DefaultPluginAPIs,
+  ErrorType,
+  FilteredMetadata,
+  FnContext,
+  Game,
+  LogEntry,
+  Move,
+  MoveMap,
+  PlayerID,
+  Plugin,
+  PluginContext,
+  PluginState,
+  StageArg,
+  State,
+  SyncInfo,
+  TransientState,
+} from '../src/types';

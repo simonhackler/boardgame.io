@@ -6,13 +6,11 @@
  * https://opensource.org/licenses/MIT.
  */
 
-import 'svelte';
 import type { Dispatch, StoreEnhancer } from 'redux';
 import { createStore, compose, applyMiddleware } from 'redux';
 import * as Actions from '../core/action-types';
 import * as ActionCreators from '../core/action-creators';
 import { ProcessGameConfig } from '../core/game';
-import type Debug from './debug/Debug.svelte';
 import {
   CreateGameReducer,
   TransientHandlingMiddleware,
@@ -49,9 +47,18 @@ type Action =
 
 export interface DebugOpt {
   target?: HTMLElement;
-  impl?: typeof Debug;
+  impl?: DebugComponentConstructor;
   collapseOnLoad?: boolean;
   hideToggleButton?: boolean;
+}
+
+export interface DebugComponentConstructor {
+  new (options: {
+    target: Element | Document | ShadowRoot;
+    props: { clientManager: unknown };
+  }): {
+    $destroy(): void;
+  };
 }
 
 /**
@@ -200,7 +207,8 @@ export class _ClientImpl<
     this.matchID = matchID || 'default';
     this.credentials = credentials;
     this.multiplayer = multiplayer;
-    this.debugOpt = debug;
+    this.debugOpt =
+      debug === undefined && process.env.NODE_ENV === 'test' ? false : debug;
     this.manager = GlobalClientManager;
     this.gameStateOverride = null;
     this.subscribers = {};

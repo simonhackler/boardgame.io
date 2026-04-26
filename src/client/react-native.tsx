@@ -9,6 +9,12 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Client as RawClient } from './client';
+import type { ClientOpts, _ClientImpl } from './client';
+
+type ReactNativeClientOpts = ClientOpts & {
+  board?: React.ComponentType<any>;
+  loading?: React.ComponentType<any>;
+};
 
 /**
  * Client
@@ -27,7 +33,7 @@ import { Client as RawClient } from './client';
  *   API through props for it to interact with the framework
  *   and dispatch actions such as MAKE_MOVE.
  */
-export function Client(opts) {
+export function Client(opts: ReactNativeClientOpts) {
   const { game, numPlayers, board, multiplayer, enhancer } = opts;
   let { loading } = opts;
 
@@ -44,7 +50,10 @@ export function Client(opts) {
    * The main React component that wraps the passed in
    * board component and adds the API to its props.
    */
-  return class WrappedBoard extends React.Component {
+  return class WrappedBoard extends React.Component<any> {
+    client: _ClientImpl<any>;
+    unsubscribe?: () => void;
+
     static propTypes = {
       // The ID of a game to connect to.
       // Only relevant in multiplayer.
@@ -63,7 +72,7 @@ export function Client(opts) {
       credentials: null,
     };
 
-    constructor(props) {
+    constructor(props: any) {
       super(props);
 
       this.client = RawClient({
@@ -85,10 +94,10 @@ export function Client(opts) {
 
     componentWillUnmount() {
       this.client.stop();
-      this.unsubscribe();
+      this.unsubscribe?.();
     }
 
-    componentDidUpdate(prevProps) {
+    componentDidUpdate(prevProps: any) {
       if (prevProps.matchID != this.props.matchID) {
         this.client.updateMatchID(this.props.matchID);
       }
@@ -120,7 +129,7 @@ export function Client(opts) {
           isMultiplayer: !!multiplayer,
           moves: this.client.moves,
           events: this.client.events,
-          step: this.client.step,
+          step: (this.client as any).step,
           reset: this.client.reset,
           undo: this.client.undo,
           redo: this.client.redo,

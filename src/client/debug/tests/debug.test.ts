@@ -11,19 +11,20 @@ import { screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { Client } from '../../client';
 import { Local } from '../../transport/local';
 
-test('sanity', () => {
-  const client = Client({ game: {} });
+test('sanity', async () => {
+  const client = Client({ game: {}, debug: true });
   client.start();
-  expect(screen.getByText('Controls')).toBeInTheDocument();
-  expect(screen.getByText('Players')).toBeInTheDocument();
-  expect(screen.getByText('G')).toBeInTheDocument();
-  expect(screen.getByText('ctx')).toBeInTheDocument();
+  expect(await screen.findByText('Controls')).toBeInTheDocument();
+  expect(await screen.findByText('Players')).toBeInTheDocument();
+  expect(await screen.findByText('G')).toBeInTheDocument();
+  expect(await screen.findByText('ctx')).toBeInTheDocument();
   client.stop();
 });
 
 test('switching panels', async () => {
-  const client = Client({ game: {} });
+  const client = Client({ game: {}, debug: true });
   client.start();
+  await screen.findByText('Controls');
 
   // switch to info tab
   const InfoTab = screen.getByText('Info');
@@ -40,8 +41,9 @@ test('switching panels', async () => {
 });
 
 test('visibility toggle', async () => {
-  const client = Client({ game: {} });
+  const client = Client({ game: {}, debug: true });
   client.start();
+  await screen.findByTitle('Hide Debug Panel');
 
   // Visibility toggle button & debug panel are rendered
   const hideButton = screen.getByTitle('Hide Debug Panel');
@@ -76,6 +78,11 @@ test('panel options', async () => {
     debug: { hideToggleButton: true, collapseOnLoad: true },
   });
   client.start();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('heading', { name: 'Controls' })
+    ).not.toBeInTheDocument()
+  );
 
   const hideButton = screen.queryByTitle('Hide Debug Panel');
   expect(hideButton).not.toBeInTheDocument();
@@ -90,18 +97,21 @@ test('panel options', async () => {
 describe('multiple clients', () => {
   const client0 = Client({
     game: { name: 'game1' },
+    debug: true,
     playerID: '0',
     matchID: 'A',
   });
   const multiplayer = Local();
   const client1 = Client({
     game: { name: 'game2' },
+    debug: true,
     playerID: '0',
     matchID: 'B',
     multiplayer,
   });
   const client2 = Client({
     game: { name: 'game2' },
+    debug: true,
     playerID: '1',
     matchID: 'B',
     multiplayer,

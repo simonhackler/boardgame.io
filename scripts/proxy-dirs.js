@@ -10,28 +10,43 @@ const subpackages = require('../subpackages');
 const path = require('path');
 const { mkdirSync, writeFileSync } = require('fs');
 
-function PackageJson(name, { mainDir, esmDir } = {}) {
-  const root = '../dist';
+function packageJson(name) {
   const pkg = {
     name: `boardgame.io/${name}`,
     private: true,
-    types: `../dist/types/packages/${name}.d.ts`,
-    main: path.join(root, mainDir, `${name}.js`),
+    types: './index.d.ts',
+    main: './index.js',
+    module: './index.mjs',
+    exports: {
+      '.': {
+        types: './index.d.ts',
+        import: './index.mjs',
+        require: './index.js',
+      },
+    },
   };
-  if (esmDir) {
-    pkg.module = path.join(root, esmDir, `${name}.js`);
-  }
+
   return JSON.stringify(pkg, null, 2) + '\n';
 }
 
-function makeSubpackage(name, opts) {
+function makeSubpackage(name) {
   const dir = path.resolve(__dirname, `../${name}`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(`${dir}/package.json`, PackageJson(name, opts));
+  writeFileSync(`${dir}/package.json`, packageJson(name));
+  writeFileSync(
+    `${dir}/index.js`,
+    `module.exports = { ...require('../dist/cjs/${name}.js') };\n`
+  );
+  writeFileSync(
+    `${dir}/index.mjs`,
+    `export * from '../dist/esm/${name}.mjs';\n`
+  );
+  writeFileSync(
+    `${dir}/index.d.ts`,
+    `export * from '../dist/types/packages/${name}';\n`
+  );
 }
 
-subpackages.forEach((name) => {
-  makeSubpackage(name, { mainDir: 'cjs', esmDir: 'esm' });
+[...subpackages, 'server'].forEach((name) => {
+  makeSubpackage(name);
 });
-
-makeSubpackage('server', { mainDir: 'cjs' });

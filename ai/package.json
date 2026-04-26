@@ -1,7 +1,14 @@
 {
   "name": "boardgame.io/ai",
   "private": true,
-  "types": "../dist/types/packages/ai.d.ts",
-  "main": "../dist/cjs/ai.js",
-  "module": "../dist/esm/ai.js"
+  "types": "./index.d.ts",
+  "main": "./index.js",
+  "module": "./index.mjs",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./index.js"
+    }
+  }
 }

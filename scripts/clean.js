@@ -7,8 +7,6 @@
  */
 
 const shell = require('shelljs');
-const subpackages = require('../subpackages');
 
 shell.rm('-rf', 'dist');
-shell.rm('-rf', subpackages);
-shell.rm('-rf', 'server');
+shell.rm('-f', 'boardgame.io-*.tgz');

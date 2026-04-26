@@ -9,8 +9,7 @@
     "esModuleInterop": true,
     "jsx": "react",
     "skipLibCheck": true,
-    "types": ["jest", "node", "@testing-library/jest-dom"],
-    "plugins": [{ "transform": "ts-transformer-imports" }]
+    "types": ["jest", "node", "@testing-library/jest-dom"]
   },
   "exclude": ["dist", "node_modules"]
 }

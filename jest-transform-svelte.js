@@ -1,5 +1,6 @@
-const { transformSync } = require('@babel/core');
 const svelte = require('svelte/compiler');
+const crypto = require('crypto');
+const { transformSync } = require('esbuild');
 
 const styleRegex = /<style[^>]*>[\S\s]*?<\/style>/g;
 
@@ -19,16 +20,16 @@ const process =
       compatibility: {
         componentApi: 4,
       },
-      dev: true,
+      dev: false,
       ...compilerOptions,
     });
 
     const transformed = transformSync(compiled.js.code, {
-      babelrc: false,
-      configFile: false,
-      filename,
-      plugins: ['@babel/plugin-transform-modules-commonjs'],
-      sourceMaps: true,
+      format: 'cjs',
+      loader: 'js',
+      sourcemap: true,
+      sourcefile: filename,
+      target: 'es2020',
     });
 
     const code = transformed?.code ?? compiled.js.code;
@@ -45,6 +46,16 @@ const process =
 
 exports.createTransformer = (options) => {
   return {
+    getCacheKey(sourceText, sourcePath, transformOptions) {
+      return crypto
+        .createHash('sha256')
+        .update(sourceText)
+        .update(sourcePath)
+        .update(JSON.stringify(options))
+        .update(JSON.stringify(transformOptions?.configString ?? ''))
+        .update('svelte-dev-false-esbuild-cjs-v1')
+        .digest('hex');
+    },
     process: process(options),
   };
 };

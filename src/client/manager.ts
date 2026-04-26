@@ -1,5 +1,4 @@
-import Debug from './debug/Debug.svelte';
-import type { _ClientImpl } from './client';
+import type { DebugComponentConstructor, _ClientImpl } from './client';
 
 type SubscriptionState = {
   client: _ClientImpl;
@@ -12,14 +11,16 @@ type UnsubscribeCallback = () => void;
  * Class to manage boardgame.io clients and limit debug panel rendering.
  */
 export class ClientManager {
-  private debugPanel: Debug | null;
+  private debugPanel: { $destroy(): void } | null;
   private currentClient: _ClientImpl | null;
+  private pendingClient: _ClientImpl | null;
   private clients: Map<_ClientImpl, _ClientImpl>;
   private subscribers: Map<symbol, SubscribeCallback>;
 
   constructor() {
     this.debugPanel = null;
     this.currentClient = null;
+    this.pendingClient = null;
     this.clients = new Map();
     this.subscribers = new Map();
   }
@@ -31,7 +32,7 @@ export class ClientManager {
     // Add client to clients map.
     this.clients.set(client, client);
     // Mount debug for this client (no-op if another debug is already mounted).
-    this.mountDebug(client);
+    this.mountNextAvailableDebug();
     this.notifySubscribers();
   }
 
@@ -42,16 +43,16 @@ export class ClientManager {
     // Remove client from clients map.
     this.clients.delete(client);
 
+    if (this.pendingClient === client) {
+      this.pendingClient = null;
+    }
+
     if (this.currentClient === client) {
       // If the removed client owned the debug panel, unmount it.
       this.unmountDebug();
-      // Mount debug panel for next available client.
-      for (const [client] of this.clients) {
-        if (this.debugPanel) break;
-        this.mountDebug(client);
-      }
     }
 
+    this.mountNextAvailableDebug();
     this.notifySubscribers();
   }
 
@@ -98,9 +99,10 @@ export class ClientManager {
    * Set the passed client as the active client for debugging.
    */
   switchToClient(client: _ClientImpl): void {
-    if (client === this.currentClient) return;
+    if (client === this.currentClient && this.debugPanel !== null) return;
+    this.pendingClient = null;
     this.unmountDebug();
-    this.mountDebug(client);
+    void this.mountDebug(client);
     this.notifySubscribers();
   }
 
@@ -134,35 +136,69 @@ export class ClientManager {
   }
 
   /**
+   * Mount the next available debuggable client.
+   */
+  private mountNextAvailableDebug(): void {
+    if (this.debugPanel !== null || this.pendingClient !== null) {
+      return;
+    }
+
+    for (const client of this.getDebuggableClients()) {
+      void this.mountDebug(client);
+      return;
+    }
+  }
+
+  /**
    * Mount the debug panel using the passed client.
    */
-  private mountDebug(client: _ClientImpl): void {
+  private async mountDebug(client: _ClientImpl): Promise<void> {
     if (
       client.debugOpt === false ||
       this.debugPanel !== null ||
+      this.pendingClient !== null ||
       typeof document === 'undefined'
     ) {
       return;
     }
 
-    let DebugImpl: typeof Debug | undefined;
-    let target = document.body;
+    this.pendingClient = client;
 
-    if (process.env.NODE_ENV !== 'production') {
-      DebugImpl = Debug;
-    }
+    try {
+      let DebugImpl: DebugComponentConstructor | undefined;
+      let target: Element | Document | ShadowRoot | null = document.body;
 
-    if (client.debugOpt && client.debugOpt !== true) {
-      DebugImpl = client.debugOpt.impl || DebugImpl;
-      target = client.debugOpt.target || target;
-    }
+      if (process.env.NODE_ENV !== 'production') {
+        const module = await import('./debug/Debug.svelte');
+        DebugImpl = module.default as unknown as DebugComponentConstructor;
+      }
 
-    if (DebugImpl) {
+      if (client.debugOpt && client.debugOpt !== true) {
+        DebugImpl = client.debugOpt.impl || DebugImpl;
+        if ('target' in client.debugOpt) {
+          target = client.debugOpt.target as HTMLElement | null;
+        }
+      }
+
+      if (
+        this.pendingClient !== client ||
+        this.debugPanel !== null ||
+        !this.clients.has(client) ||
+        !DebugImpl ||
+        target === null
+      ) {
+        return;
+      }
+
       this.currentClient = client;
       this.debugPanel = new DebugImpl({
         target,
         props: { clientManager: this },
       });
+    } finally {
+      if (this.pendingClient === client) {
+        this.pendingClient = null;
+      }
     }
   }
 
@@ -170,7 +206,7 @@ export class ClientManager {
    * Unmount the debug panel.
    */
   private unmountDebug(): void {
-    this.debugPanel.$destroy();
+    this.debugPanel?.$destroy();
     this.debugPanel = null;
     this.currentClient = null;
   }

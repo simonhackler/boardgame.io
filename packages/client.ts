@@ -8,5 +8,12 @@
 
 import { Client } from '../src/client/client';
 import { LobbyClient, LobbyClientError } from '../src/lobby/client';
+import type {
+  _ClientImpl,
+  ClientOpts,
+  ClientState,
+  DebugOpt,
+} from '../src/client/client';
 
 export { Client, LobbyClient, LobbyClientError };
+export type { _ClientImpl, ClientOpts, ClientState, DebugOpt };

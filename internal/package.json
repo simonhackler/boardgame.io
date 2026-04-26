@@ -1,7 +1,14 @@
 {
   "name": "boardgame.io/internal",
   "private": true,
-  "types": "../dist/types/packages/internal.d.ts",
-  "main": "../dist/cjs/internal.js",
-  "module": "../dist/esm/internal.js"
+  "types": "./index.d.ts",
+  "main": "./index.js",
+  "module": "./index.mjs",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./index.js"
+    }
+  }
 }
