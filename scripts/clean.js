@@ -6,7 +6,15 @@
  * https://opensource.org/licenses/MIT.
  */
 
-const shell = require('shelljs');
+const { readdirSync, rmSync } = require('node:fs');
+const path = require('node:path');
 
-shell.rm('-rf', 'dist');
-shell.rm('-f', 'boardgame.io-*.tgz');
+const rootDir = path.resolve(__dirname, '..');
+
+rmSync(path.join(rootDir, 'dist'), { force: true, recursive: true });
+
+for (const entry of readdirSync(rootDir)) {
+  if (/^boardgame\.io-.*\.tgz$/u.test(entry)) {
+    rmSync(path.join(rootDir, entry), { force: true });
+  }
+}

@@ -57,7 +57,7 @@ const CreateMatch = async ({
  */
 const createClientMatchData = (
   matchID: string,
-  metadata: Server.MatchData
+  metadata: Server.MatchData,
 ): LobbyAPI.Match => {
   return {
     ...metadata,
@@ -72,7 +72,7 @@ const createClientMatchData = (
 
 /** Utility extracting `string` from a query if it is `string[]`. */
 const unwrapQuery = (
-  query: undefined | string | string[]
+  query: undefined | string | string[],
 ): string | undefined => (Array.isArray(query) ? query[0] : query);
 
 const getRequestBody = (ctx: Koa.Context): Record<string, any> =>
@@ -257,7 +257,7 @@ export const configureRouter = ({
         const numPlayers = getNumPlayers(metadata.players);
         ctx.throw(
           409,
-          `Match ${matchID} reached maximum number of players (${numPlayers})`
+          `Match ${matchID} reached maximum number of players (${numPlayers})`,
         );
       }
     }
@@ -378,7 +378,6 @@ export const configureRouter = ({
     // The number of players for this game instance.
     const numPlayers =
       Number.parseInt(requestBody.numPlayers) ||
-      // eslint-disable-next-line unicorn/explicit-length-check
       Object.keys(metadata.players).length;
 
     const game = games.find((g) => g.name === gameName);
@@ -455,7 +454,7 @@ export const configureRouter = ({
    */
   router.post('/games/:name/:id/rename', koaBody(), async (ctx) => {
     console.warn(
-      'This endpoint /rename is deprecated. Please use /update instead.'
+      'This endpoint /rename is deprecated. Please use /update instead.',
     );
     await updatePlayerMetadata(ctx);
   });
@@ -479,7 +478,7 @@ export const configureRouter = ({
 export const configureApp = (
   app: Server.App,
   router: Router<any, Server.AppCtx>,
-  origins: CorsOptions['origin']
+  origins: CorsOptions['origin'],
 ): void => {
   app.use(
     cors({
@@ -488,7 +487,7 @@ export const configureApp = (
         const origin = ctx.get('Origin');
         return isOriginAllowed(origin, origins) ? origin : '';
       },
-    })
+    }),
   );
 
   // If API_SECRET is set, then require that requests set an
@@ -516,7 +515,7 @@ export const configureApp = (
  */
 function isOriginAllowed(
   origin: string,
-  allowedOrigin: CorsOptions['origin']
+  allowedOrigin: CorsOptions['origin'],
 ): boolean {
   if (Array.isArray(allowedOrigin)) {
     for (const entry of allowedOrigin) {

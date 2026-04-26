@@ -55,4 +55,23 @@ if (typeof global.Element !== 'undefined') {
 
 if (typeof global.window !== 'undefined') {
   global.window.__BGIO_DISABLE_DEBUG_TRANSITIONS__ = true;
+
+  if (typeof global.window.requestAnimationFrame === 'undefined') {
+    global.window.requestAnimationFrame = (callback) =>
+      global.window.setTimeout(() => callback(Date.now()), 16);
+  }
+
+  if (typeof global.window.cancelAnimationFrame === 'undefined') {
+    global.window.cancelAnimationFrame = (handle) => {
+      global.window.clearTimeout(handle);
+    };
+  }
+
+  if (typeof global.requestAnimationFrame === 'undefined') {
+    global.requestAnimationFrame = global.window.requestAnimationFrame;
+  }
+
+  if (typeof global.cancelAnimationFrame === 'undefined') {
+    global.cancelAnimationFrame = global.window.cancelAnimationFrame;
+  }
 }
