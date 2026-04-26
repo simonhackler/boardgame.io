@@ -9,11 +9,11 @@
 import type { Plugin } from '../types';
 
 interface LogData {
-  metadata?: any;
+  metadata?: unknown;
 }
 
 export interface LogAPI {
-  setMetadata(metadata: any): void;
+  setMetadata(metadata: unknown): void;
 }
 
 /**

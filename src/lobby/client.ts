@@ -18,9 +18,11 @@ type JSType =
   | 'function'
   | 'undefined';
 
+type LobbyRequestBody = Record<string, unknown>;
+
 const validateBody = (
-  body: { [key: string]: any } | undefined,
-  schema: { [key: string]: JSType | JSType[] }
+  body: LobbyRequestBody | undefined,
+  schema: Record<string, JSType | JSType[]>,
 ) => {
   if (!body) throw new Error(`Expected body, got “${body}”.`);
   for (const key in schema) {
@@ -30,16 +32,16 @@ const validateBody = (
     if (!types.includes(typeof received)) {
       const union = types.join('|');
       throw new TypeError(
-        `Expected body.${key} to be of type ${union}, got “${received}”.`
+        `Expected body.${key} to be of type ${union}, got “${received}”.`,
       );
     }
   }
 };
 
 export class LobbyClientError extends Error {
-  readonly details: any;
+  readonly details: unknown;
 
-  constructor(message: string, details: any) {
+  constructor(message: string, details: unknown) {
     super(message);
     this.details = details;
   }
@@ -61,7 +63,7 @@ export class LobbyClient {
     const response = await fetch(this.server + route, init);
 
     if (!response.ok) {
-      let details: any;
+      let details: unknown;
 
       try {
         details = await response.clone().json();
@@ -79,7 +81,10 @@ export class LobbyClient {
     return response.json();
   }
 
-  private async post(route: string, opts: { body?: any; init?: RequestInit }) {
+  private async post(
+    route: string,
+    opts: { body?: LobbyRequestBody; init?: RequestInit },
+  ) {
     let init: RequestInit = {
       method: 'post',
       body: JSON.stringify(opts.body),
@@ -146,7 +151,7 @@ export class LobbyClient {
        */
       updatedAfter?: number;
     },
-    init?: RequestInit
+    init?: RequestInit,
   ): Promise<LobbyAPI.MatchList> {
     assertGameName(gameName);
     let query = '';
@@ -179,7 +184,7 @@ export class LobbyClient {
   async getMatch(
     gameName: string,
     matchID: string,
-    init?: RequestInit
+    init?: RequestInit,
   ): Promise<LobbyAPI.Match> {
     assertGameName(gameName);
     assertMatchID(matchID);
@@ -200,13 +205,12 @@ export class LobbyClient {
    */
   async createMatch(
     gameName: string,
-    body: {
+    body: LobbyRequestBody & {
       numPlayers: number;
-      setupData?: any;
+      setupData?: unknown;
       unlisted?: boolean;
-      [key: string]: any;
     },
-    init?: RequestInit
+    init?: RequestInit,
   ): Promise<LobbyAPI.CreatedMatch> {
     assertGameName(gameName);
     validateBody(body, { numPlayers: 'number' });
@@ -231,13 +235,12 @@ export class LobbyClient {
   async joinMatch(
     gameName: string,
     matchID: string,
-    body: {
+    body: LobbyRequestBody & {
       playerID?: string;
       playerName: string;
-      data?: any;
-      [key: string]: any;
+      data?: unknown;
     },
-    init?: RequestInit
+    init?: RequestInit,
   ): Promise<LobbyAPI.JoinedMatch> {
     assertGameName(gameName);
     assertMatchID(matchID);
@@ -267,12 +270,11 @@ export class LobbyClient {
   async leaveMatch(
     gameName: string,
     matchID: string,
-    body: {
+    body: LobbyRequestBody & {
       playerID: string;
       credentials: string;
-      [key: string]: any;
     },
-    init?: RequestInit
+    init?: RequestInit,
   ): Promise<void> {
     assertGameName(gameName);
     assertMatchID(matchID);
@@ -300,14 +302,13 @@ export class LobbyClient {
   async updatePlayer(
     gameName: string,
     matchID: string,
-    body: {
+    body: LobbyRequestBody & {
       playerID: string;
       credentials: string;
       newName?: string;
-      data?: any;
-      [key: string]: any;
+      data?: unknown;
     },
-    init?: RequestInit
+    init?: RequestInit,
   ): Promise<void> {
     assertGameName(gameName);
     assertMatchID(matchID);
@@ -342,13 +343,12 @@ export class LobbyClient {
   async playAgain(
     gameName: string,
     matchID: string,
-    body: {
+    body: LobbyRequestBody & {
       playerID: string;
       credentials: string;
       unlisted?: boolean;
-      [key: string]: any;
     },
-    init?: RequestInit
+    init?: RequestInit,
   ): Promise<LobbyAPI.NextMatch> {
     assertGameName(gameName);
     assertMatchID(matchID);

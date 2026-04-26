@@ -217,6 +217,11 @@
   },
   "jest": {
     "testEnvironment": "jsdom",
+    "testEnvironmentOptions": {
+      "customExportConditions": [
+        "browser"
+      ]
+    },
     "moduleNameMapper": {
       "\\.(css)$": "identity-obj-proxy",
       "\\.(svg)$": "<rootDir>/.empty_module.js",
@@ -224,14 +229,6 @@
       "^esm-env/browser$": "<rootDir>/node_modules/esm-env/browser-fallback.js",
       "^esm-env/development$": "<rootDir>/node_modules/esm-env/dev-fallback.js",
       "^esm-env/node$": "<rootDir>/node_modules/esm-env/false.js",
-      "^svelte$": "<rootDir>/node_modules/svelte/src/index-client.js",
-      "^svelte/easing$": "<rootDir>/node_modules/svelte/src/easing/index.js",
-      "^svelte/internal/client$": "<rootDir>/node_modules/svelte/src/internal/client/index.js",
-      "^svelte/internal/disclose-version$": "<rootDir>/node_modules/svelte/src/internal/disclose-version.js",
-      "^svelte/internal/flags/legacy$": "<rootDir>/node_modules/svelte/src/internal/flags/legacy.js",
-      "^svelte/legacy$": "<rootDir>/node_modules/svelte/src/legacy/legacy-client.js",
-      "^svelte/store$": "<rootDir>/node_modules/svelte/src/store/index-client.js",
-      "^svelte/transition$": "<rootDir>/node_modules/svelte/src/transition/index.js",
       "svelte-json-tree-auto": "<rootDir>/src/client/debug/tests/JSONTree.mock.svelte"
     },
     "coveragePathIgnorePatterns": [

@@ -9,11 +9,36 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Client as RawClient } from './client';
-import type { ClientOpts, _ClientImpl } from './client';
+import type { ClientOpts, ClientState, _ClientImpl } from './client';
 
-type ReactNativeClientOpts = ClientOpts & {
-  board?: React.ComponentType<any>;
-  loading?: React.ComponentType<any>;
+type WrappedBoardDelegates = 'matchID' | 'playerID' | 'credentials';
+
+type WrappedBoardProps = Pick<ClientOpts, WrappedBoardDelegates>;
+
+type ExposedClientProps<G = unknown> = ClientState<G> & {
+  events: _ClientImpl<G>['events'];
+  matchData: _ClientImpl<G>['matchData'];
+  matchID: string;
+  moves: _ClientImpl<G>['moves'];
+  playerID: WrappedBoardProps['playerID'];
+  redo: _ClientImpl<G>['redo'];
+  reset: _ClientImpl<G>['reset'];
+  sendChatMessage: _ClientImpl<G>['sendChatMessage'];
+  step?: () => void;
+  undo: _ClientImpl<G>['undo'];
+  chatMessages: _ClientImpl<G>['chatMessages'];
+  isMultiplayer: boolean;
+};
+
+export type BoardProps<G = unknown> = ExposedClientProps<G>;
+
+type ReactNativeClientOpts<
+  G = unknown,
+  P extends BoardProps<G> = BoardProps<G>,
+  PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
+> = Omit<ClientOpts<G, PluginAPIs>, WrappedBoardDelegates> & {
+  board?: React.ComponentType<P>;
+  loading?: React.ComponentType;
 };
 
 /**
@@ -33,7 +58,11 @@ type ReactNativeClientOpts = ClientOpts & {
  *   API through props for it to interact with the framework
  *   and dispatch actions such as MAKE_MOVE.
  */
-export function Client(opts: ReactNativeClientOpts) {
+export function Client<
+  G = unknown,
+  P extends BoardProps<G> = BoardProps<G>,
+  PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
+>(opts: ReactNativeClientOpts<G, P, PluginAPIs>) {
   const { game, numPlayers, board, multiplayer, enhancer } = opts;
   let { loading } = opts;
 
@@ -50,8 +79,12 @@ export function Client(opts: ReactNativeClientOpts) {
    * The main React component that wraps the passed in
    * board component and adds the API to its props.
    */
-  return class WrappedBoard extends React.Component<any> {
-    client: _ClientImpl<any>;
+  type AdditionalProps = Omit<P, keyof BoardProps<G>>;
+
+  return class WrappedBoard extends React.Component<
+    WrappedBoardProps & AdditionalProps
+  > {
+    client: _ClientImpl<G>;
     unsubscribe?: () => void;
 
     static propTypes = {
@@ -72,7 +105,7 @@ export function Client(opts: ReactNativeClientOpts) {
       credentials: null,
     };
 
-    constructor(props: any) {
+    constructor(props: WrappedBoardProps & AdditionalProps) {
       super(props);
 
       this.client = RawClient({
@@ -97,7 +130,7 @@ export function Client(opts: ReactNativeClientOpts) {
       this.unsubscribe?.();
     }
 
-    componentDidUpdate(prevProps: any) {
+    componentDidUpdate(prevProps: WrappedBoardProps & AdditionalProps) {
       if (prevProps.matchID != this.props.matchID) {
         this.client.updateMatchID(this.props.matchID);
       }
@@ -119,24 +152,27 @@ export function Client(opts: ReactNativeClientOpts) {
       }
 
       const { matchID, playerID, ...rest } = this.props;
+      const clientWithStep = this.client as _ClientImpl<G> & {
+        step?: () => void;
+      };
 
       if (board) {
         _board = React.createElement(board, {
           ...state,
-          ...rest,
+          ...(rest as AdditionalProps),
           matchID,
           playerID,
           isMultiplayer: !!multiplayer,
           moves: this.client.moves,
           events: this.client.events,
-          step: (this.client as any).step,
+          step: clientWithStep.step,
           reset: this.client.reset,
           undo: this.client.undo,
           redo: this.client.redo,
           matchData: this.client.matchData,
           sendChatMessage: this.client.sendChatMessage,
           chatMessages: this.client.chatMessages,
-        });
+        } as P);
       }
 
       return _board;

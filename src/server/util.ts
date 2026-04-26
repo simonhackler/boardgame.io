@@ -12,7 +12,7 @@ export const createMetadata = ({
 }: {
   game: Game;
   numPlayers: number;
-  setupData?: any;
+  setupData?: unknown;
   unlisted?: boolean;
 }): Server.MatchData => {
   const metadata: Server.MatchData = {
@@ -45,7 +45,7 @@ export const createMatch = ({
 }: {
   game: Game;
   numPlayers: number;
-  setupData: any;
+  setupData: unknown;
   unlisted: boolean;
 }):
   | { metadata: Server.MatchData; initialState: State }
@@ -73,7 +73,7 @@ export const getNumPlayers = (players: Server.MatchData['players']): number =>
  * Returns `undefined` if there’s no available ID.
  */
 export const getFirstAvailablePlayerID = (
-  players: Server.MatchData['players']
+  players: Server.MatchData['players'],
 ): string | undefined => {
   const numPlayers = getNumPlayers(players);
   // Try to get the first index available
