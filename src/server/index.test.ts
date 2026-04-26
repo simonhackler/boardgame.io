@@ -1,3 +1,4 @@
+/** @jest-environment node */
 /*
  * Copyright 2017 The boardgame.io Authors
  *
@@ -24,18 +25,16 @@ jest.mock('../core/logger', () => ({
   error: () => {},
 }));
 
-jest.mock('koa-socket-2', () => {
+jest.mock('socket.io', () => {
   class MockSocket {
     on() {}
   }
 
-  return class {
+  class MockIO {
     constructor() {
       (this as any).socket = new MockSocket();
     }
-    attach(app) {
-      app.io = app._io = this;
-    }
+    attach() {}
     of() {
       return this;
     }
@@ -45,7 +44,9 @@ jest.mock('koa-socket-2', () => {
     adapter() {
       return this;
     }
-  };
+  }
+
+  return { Server: MockIO };
 });
 
 describe('new', () => {

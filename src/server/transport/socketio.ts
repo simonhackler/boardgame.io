@@ -7,9 +7,15 @@
  */
 
 import type { CorsOptions } from 'cors';
-import IO from 'koa-socket-2';
+import { createServer as createHttpServer } from 'http';
 import type { ServerOptions as HttpsOptions } from 'https';
+import { createServer as createHttpsServer } from 'https';
 import PQueue from 'p-queue';
+import { Server as SocketIOServer } from 'socket.io';
+import type {
+  ServerOptions as IOServerOptions,
+  Socket as IOSocket,
+} from 'socket.io';
 import { Master } from '../../master/master';
 import type {
   TransportAPI as MasterTransport,
@@ -24,22 +30,14 @@ import { InMemoryPubSub } from './pubsub/in-memory-pub-sub';
 const PING_TIMEOUT = 20 * 1e3;
 const PING_INTERVAL = 10 * 1e3;
 
-interface IOSocket {
-  id: string;
-  emit(type: string, ...args: any[]): void;
-  on(type: string, callback: (...args: any[]) => void): void;
-  join(roomID: string): void;
-}
-
-interface IONamespace {
-  on(type: 'connection', callback: (socket: IOSocket) => void): void;
-}
-
-interface IOServer {
-  of(namespace: string): IONamespace;
-}
-
-type IOServerOptions = Record<string, unknown>;
+type IOServer = SocketIOServer;
+type SocketIOApp = Server.App & {
+  io?: IOServer;
+  _io?: IOServer;
+  server?:
+    | ReturnType<typeof createHttpServer>
+    | ReturnType<typeof createHttpsServer>;
+};
 
 const emit = (socket: IOSocket, { type, args }: TransportData) => {
   socket.emit(type, ...args);
@@ -94,7 +92,7 @@ export class SocketIO {
   protected clientInfo: Map<string, Client>;
   protected roomInfo: Map<string, Set<string>>;
   protected perMatchQueue: Map<string, PQueue>;
-  private readonly https: HttpsOptions;
+  private readonly https?: HttpsOptions;
   private readonly socketAdapter: any;
   private readonly socketOpts: IOServerOptions;
   protected pubSub: GenericPubSub<IntermediateTransportData>;
@@ -105,7 +103,7 @@ export class SocketIO {
     this.perMatchQueue = new Map();
     this.https = https;
     this.socketAdapter = socketAdapter;
-    this.socketOpts = socketOpts;
+    this.socketOpts = socketOpts ?? ({} as IOServerOptions);
     this.pubSub = pubSub || new InMemoryPubSub();
   }
 
@@ -164,24 +162,29 @@ export class SocketIO {
     this.pubSub.unsubscribeAll(getPubSubChannelId(matchID));
   }
 
-  init(
-    app: Server.App & { _io?: IOServer },
-    games: Game[],
-    origins: CorsOptions['origin'] = []
-  ) {
-    const io = new IO({
-      ioOptions: {
-        pingTimeout: PING_TIMEOUT,
-        pingInterval: PING_INTERVAL,
-        cors: {
-          origins,
-        },
-        ...this.socketOpts,
+  init(app: SocketIOApp, games: Game[], origins: CorsOptions['origin'] = []) {
+    const io = new SocketIOServer({
+      pingTimeout: PING_TIMEOUT,
+      pingInterval: PING_INTERVAL,
+      ...this.socketOpts,
+      cors: {
+        origin: origins,
+        ...this.socketOpts.cors,
       },
     });
 
     app.context.io = io;
-    io.attach(app, !!this.https, this.https);
+    app.io = io;
+    app._io = io;
+    app.listen = ((...args: any[]) => {
+      const requestHandler = app.callback();
+      const server = this.https
+        ? createHttpsServer(this.https, requestHandler)
+        : createHttpServer(requestHandler);
+      app.server = server;
+      io.attach(server);
+      return server.listen(...args);
+    }) as typeof app.listen;
 
     if (this.socketAdapter) {
       io.adapter(this.socketAdapter);

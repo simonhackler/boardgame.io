@@ -6,13 +6,12 @@
  * https://opensource.org/licenses/MIT.
  */
 
-import resolve from 'rollup-plugin-node-resolve';
+import commonjs from '@rollup/plugin-commonjs';
+import { nodeResolve } from '@rollup/plugin-node-resolve';
+import terser from '@rollup/plugin-terser';
 import replace from 'rollup-plugin-replace';
 import babel from 'rollup-plugin-babel';
-import commonjs from 'rollup-plugin-commonjs';
-import filesize from 'rollup-plugin-filesize';
 import svelte from 'rollup-plugin-svelte';
-import { terser } from 'rollup-plugin-terser';
 import pkg from './package.json';
 import typescript from 'rollup-plugin-typescript2';
 import ts from 'typescript';
@@ -25,9 +24,16 @@ const external = [
   'socket.io-client',
 ];
 
+const resolvePlugin = (options = {}) =>
+  nodeResolve({
+    exportConditions: ['svelte'],
+    extensions: ['.mjs', '.js', '.json', '.node', '.svelte'],
+    ...options,
+  });
+
 const plugins = [
   babel({ exclude: '**/node_modules/**' }),
-  resolve({ browser: true, only: [/svelte/] }),
+  resolvePlugin({ browser: true }),
   typescript({
     typescript: ts,
     tsconfigOverride: {
@@ -38,11 +44,19 @@ const plugins = [
     },
     useTsconfigDeclarationDir: true,
   }),
-  svelte({ extensions: ['.svelte'] }),
+  svelte({
+    compilerOptions: {
+      compatibility: {
+        componentApi: 4,
+      },
+    },
+    emitCss: false,
+    extensions: ['.svelte'],
+  }),
 ];
 
 const serverPlugins = [
-  resolve(),
+  resolvePlugin(),
   typescript({ typescript: ts }),
   babel({ exclude: ['**/node_modules/**'] }),
   commonjs({ include: 'node_modules/**' }),
@@ -50,9 +64,17 @@ const serverPlugins = [
 
 const minifiedPlugins = [
   babel({ exclude: '**/node_modules/**' }),
-  resolve({ browser: true }),
+  resolvePlugin({ browser: true }),
   typescript({ typescript: ts }),
-  svelte({ extensions: ['.svelte'] }),
+  svelte({
+    compilerOptions: {
+      compatibility: {
+        componentApi: 4,
+      },
+    },
+    emitCss: false,
+    extensions: ['.svelte'],
+  }),
   commonjs(),
   replace({
     include: 'src/**',
@@ -62,7 +84,6 @@ const minifiedPlugins = [
     exclude: 'src/**',
     'process.env.NODE_ENV': JSON.stringify('production'),
   }),
-  filesize(),
   terser(),
 ];
 

@@ -1,3 +1,4 @@
+/** @jest-environment node */
 /*
  * Copyright 2018 The boardgame.io Authors
  *
@@ -60,7 +61,7 @@ jest.mock('../../master/master', () => {
   return { Master };
 });
 
-jest.mock('koa-socket-2', () => {
+jest.mock('socket.io', () => {
   class MockSocket {
     id: string;
     callbacks: Record<string, (...args: any[]) => any>;
@@ -105,9 +106,7 @@ jest.mock('koa-socket-2', () => {
       this.socketAdapter = socketAdapter;
     }
 
-    attach(app) {
-      app.io = app._io = this;
-    }
+    attach() {}
 
     of() {
       return this;
@@ -118,7 +117,7 @@ jest.mock('koa-socket-2', () => {
     }
   }
 
-  return MockIO;
+  return { Server: MockIO };
 });
 
 describe('basic', () => {

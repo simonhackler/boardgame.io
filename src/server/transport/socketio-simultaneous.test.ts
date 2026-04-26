@@ -99,7 +99,7 @@ class SocketIOTestAdapter extends SocketIO {
   }
 }
 
-jest.mock('koa-socket-2', () => {
+jest.mock('socket.io', () => {
   class MockSocket {
     id: string;
     callbacks: Record<string, (...args: any[]) => Promise<void>>;
@@ -145,9 +145,7 @@ jest.mock('koa-socket-2', () => {
       this.socketAdapter = socketAdapter;
     }
 
-    attach(app) {
-      app.io = app._io = this;
-    }
+    attach() {}
 
     of() {
       return this;
@@ -158,7 +156,7 @@ jest.mock('koa-socket-2', () => {
     }
   }
 
-  return MockIO;
+  return { Server: MockIO };
 });
 
 describe('simultaneous moves on server game', () => {

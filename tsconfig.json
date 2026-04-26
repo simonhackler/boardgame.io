@@ -2,13 +2,14 @@
   "compilerOptions": {
     "target": "esnext",
     "module": "esnext",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "declaration": false,
     "strict": false,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "jsx": "react",
     "skipLibCheck": true,
+    "types": ["jest", "node", "@testing-library/jest-dom"],
     "plugins": [{ "transform": "ts-transformer-imports" }]
   },
   "exclude": ["dist", "node_modules"]

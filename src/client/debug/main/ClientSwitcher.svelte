@@ -1,13 +1,16 @@
 <script>
 export let clientManager;
+export let client;
+export let debuggableClients = [];
 
-$: ({ client, debuggableClients } = $clientManager);
-$: selected = debuggableClients.indexOf(client);
+let selected = 0;
+
+$: selected = Math.max(debuggableClients.indexOf(client), 0);
 
 const selectId = 'bgio-debug-select-client';
 const handleSelection = (e) => {
   // Request to switch to the selected client.
-  const selectedClient = debuggableClients[e.target.value];
+  const selectedClient = debuggableClients[Number(e.target.value)];
   clientManager.switchToClient(selectedClient);
   // Maintain focus on the client select menu after switching clients.
   // Necessary because switching clients will usually trigger a mount/unmount.

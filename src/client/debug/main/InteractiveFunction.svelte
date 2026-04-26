@@ -80,6 +80,7 @@
     on:blur={Deactivate}
     on:keypress|stopPropagation={() => {}}
     on:keydown={OnKeyDown}
-    contentEditable />
+    contentEditable
+  ></span>
   <span>)</span>
 </div>

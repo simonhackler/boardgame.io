@@ -6,7 +6,6 @@
  * https://opensource.org/licenses/MIT.
  */
 
-import { nanoid } from 'nanoid/non-secure';
 import 'svelte';
 import type { Dispatch, StoreEnhancer } from 'redux';
 import { createStore, compose, applyMiddleware } from 'redux';
@@ -59,6 +58,17 @@ export interface DebugOpt {
  * Global client manager instance that all clients register with.
  */
 const GlobalClientManager = new ClientManager();
+const CHAT_ID_ALPHABET =
+  'useandom-0123456789ABCDEFGHIJKLNQRTUVWXYZ_cfgijkpqtvxz';
+
+function createNonSecureID(length: number): string {
+  let id = '';
+  for (let index = 0; index < length; index++) {
+    const characterIndex = Math.floor(Math.random() * CHAT_ID_ALPHABET.length);
+    id += CHAT_ID_ALPHABET[characterIndex];
+  }
+  return id;
+}
 
 /**
  * Standardise the passed playerID, using currentPlayer if appropriate.
@@ -319,10 +329,12 @@ export class _ClientImpl<
       LogMiddleware
     );
 
-    enhancer =
-      enhancer !== undefined ? compose(middleware, enhancer) : middleware;
+    const composedEnhancer =
+      enhancer !== undefined
+        ? (compose(middleware, enhancer) as unknown as StoreEnhancer)
+        : (middleware as unknown as StoreEnhancer);
 
-    this.store = createStore(this.reducer, this.initialState, enhancer);
+    this.store = createStore(this.reducer, this.initialState, composedEnhancer);
 
     if (!multiplayer) multiplayer = DummyTransport;
     this.transport = multiplayer({
@@ -341,7 +353,7 @@ export class _ClientImpl<
     this.chatMessages = [];
     this.sendChatMessage = (payload) => {
       this.transport.sendChatMessage(this.matchID, {
-        id: nanoid(7),
+        id: createNonSecureID(7),
         sender: this.playerID,
         payload: payload,
       });

@@ -486,7 +486,9 @@ export namespace ActionShape {
 }
 
 export namespace ActionPayload {
-  type GetPayload<T extends ActionShape.Any> = Object.At<T, 'payload'>;
+  type GetPayload<T extends ActionShape.Any> = T extends { payload: infer P }
+    ? P
+    : never;
   export type MakeMove = GetPayload<ActionShape.MakeMove>;
   export type GameEvent = GetPayload<ActionShape.GameEvent>;
 }

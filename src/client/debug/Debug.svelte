@@ -1,6 +1,11 @@
 <script>
   export let clientManager;
-  $: client = $clientManager.client;
+  let client;
+  let debugOpt;
+  let debuggableClients = [];
+  let showToggleButton = true;
+  let visible = true;
+  let visibleClient = null;
 
   import { writable } from 'svelte/store';
   import { setContext } from 'svelte';
@@ -22,6 +27,8 @@
 
   const disableHotkeys = writable(false);
   const secondaryPane = writable(null);
+  const transitionsDisabled =
+    typeof window !== 'undefined' && window.__BGIO_DISABLE_DEBUG_TRANSITIONS__;
 
   setContext('hotkeys', { disableHotkeys });
   setContext('secondaryPane', { secondaryPane });
@@ -38,9 +45,13 @@
     visible = !visible;
   }
 
-  const debugOpt = $clientManager.client.debugOpt
-  let visible = !debugOpt || !debugOpt.collapseOnLoad;
-  const showToggleButton = !debugOpt || !debugOpt.hideToggleButton
+  $: ({ client, debuggableClients = [] } = $clientManager);
+  $: debugOpt = client?.debugOpt && client.debugOpt !== true ? client.debugOpt : null;
+  $: showToggleButton = !debugOpt || !debugOpt.hideToggleButton;
+  $: if (client && client !== visibleClient) {
+    visibleClient = client;
+    visible = !debugOpt || !debugOpt.collapseOnLoad;
+  }
 
   function Keypress(e) {
     if (e.key == '.') {
@@ -184,56 +195,109 @@
 <section aria-label="boardgame.io Debug Panel" class="debug-panel">
   {#if !visible}
     {#if showToggleButton}
-    <button
-      on:click={ToggleVisibility}
-      class="visibility-toggle opener"
-      title="Show Debug Panel"
-      in:receive={{ key: 'toggle' }}
-      out:send={{ key: 'toggle' }}
-    >
-      <span class="icon" aria-hidden="true">
-        <Chevron />
-      </span>
-    </button>
+      {#if transitionsDisabled}
+        <button
+          on:click={ToggleVisibility}
+          class="visibility-toggle opener"
+          title="Show Debug Panel"
+        >
+          <span class="icon" aria-hidden="true">
+            <Chevron />
+          </span>
+        </button>
+      {:else}
+        <button
+          on:click={ToggleVisibility}
+          class="visibility-toggle opener"
+          title="Show Debug Panel"
+          in:receive={{ key: 'toggle' }}
+          out:send={{ key: 'toggle' }}
+        >
+          <span class="icon" aria-hidden="true">
+            <Chevron />
+          </span>
+        </button>
+      {/if}
     {/if}
   {:else}
-    <div transition:fly={{ x: 400, ...transitionOpts }} class="panel">
-      {#if showToggleButton}
-      <button
-        on:click={ToggleVisibility}
-        class="visibility-toggle closer"
-        title="Hide Debug Panel"
-        in:receive={{ key: 'toggle' }}
-        out:send={{ key: 'toggle' }}
-      >
-        <span class="icon" aria-hidden="true">
-          <Chevron />
-        </span>
-      </button>
-      {/if}
-      <Menu on:change={MenuChange} {panes} {pane} />
-      <div
-        bind:this={paneDiv}
-        class="pane"
-        role="region"
-        aria-label={pane}
-        tabindex="-1"
-      >
-        <svelte:component
-          this={panes[pane].component}
-          {client}
-          {clientManager}
-          {ToggleVisibility}
-        />
-      </div>
-      {#if $secondaryPane}
-        <div class="secondary-pane">
+    {#if transitionsDisabled}
+      <div class="panel">
+        {#if showToggleButton}
+          <button
+            on:click={ToggleVisibility}
+            class="visibility-toggle closer"
+            title="Hide Debug Panel"
+          >
+            <span class="icon" aria-hidden="true">
+              <Chevron />
+            </span>
+          </button>
+        {/if}
+        <Menu on:change={MenuChange} {panes} {pane} />
+        <div
+          bind:this={paneDiv}
+          class="pane"
+          role="region"
+          aria-label={pane}
+          tabindex="-1"
+        >
           <svelte:component
-            this={$secondaryPane.component}
-            metadata={$secondaryPane.metadata}
+            this={panes[pane].component}
+            {client}
+            {clientManager}
+            {debuggableClients}
+            {ToggleVisibility}
           />
         </div>
-      {/if}
-    </div>
+        {#if $secondaryPane}
+          <div class="secondary-pane">
+            <svelte:component
+              this={$secondaryPane.component}
+              metadata={$secondaryPane.metadata}
+            />
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <div transition:fly={{ x: 400, ...transitionOpts }} class="panel">
+        {#if showToggleButton}
+          <button
+            on:click={ToggleVisibility}
+            class="visibility-toggle closer"
+            title="Hide Debug Panel"
+            in:receive={{ key: 'toggle' }}
+            out:send={{ key: 'toggle' }}
+          >
+            <span class="icon" aria-hidden="true">
+              <Chevron />
+            </span>
+          </button>
+        {/if}
+        <Menu on:change={MenuChange} {panes} {pane} />
+        <div
+          bind:this={paneDiv}
+          class="pane"
+          role="region"
+          aria-label={pane}
+          tabindex="-1"
+        >
+          <svelte:component
+            this={panes[pane].component}
+            {client}
+            {clientManager}
+            {debuggableClients}
+            {ToggleVisibility}
+          />
+        </div>
+        {#if $secondaryPane}
+          <div class="secondary-pane">
+            <svelte:component
+              this={$secondaryPane.component}
+              metadata={$secondaryPane.metadata}
+            />
+          </div>
+        {/if}
+      </div>
+    {/if}
   {/if}
 </section>

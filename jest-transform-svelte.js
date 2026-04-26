@@ -1,3 +1,4 @@
+const { transformSync } = require('@babel/core');
 const svelte = require('svelte/compiler');
 
 const styleRegex = /<style[^>]*>[\S\s]*?<\/style>/g;
@@ -13,18 +14,24 @@ const process =
 
     const compiled = svelte.compile(normalized, {
       filename,
-      css: false,
+      css: 'external',
       accessors: true,
+      compatibility: {
+        componentApi: 4,
+      },
       dev: true,
-      format: 'cjs',
       ...compilerOptions,
     });
 
-    // Match the behavior of jest-transform-svelte for default import interop.
-    const esInterop =
-      'Object.defineProperty(exports, "__esModule", { value: true });';
+    const transformed = transformSync(compiled.js.code, {
+      babelrc: false,
+      configFile: false,
+      filename,
+      plugins: ['@babel/plugin-transform-modules-commonjs'],
+      sourceMaps: true,
+    });
 
-    const code = compiled.js.code + esInterop;
+    const code = transformed?.code ?? compiled.js.code;
 
     if (debug) {
       console.log(code);
@@ -32,7 +39,7 @@ const process =
 
     return {
       code,
-      map: compiled.js.map,
+      map: transformed?.map ?? compiled.js.map,
     };
   };
 

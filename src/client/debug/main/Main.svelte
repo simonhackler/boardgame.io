@@ -1,6 +1,7 @@
 <script>
   export let client;
   export let clientManager;
+  export let debuggableClients = [];
   export let ToggleVisibility;
 
   import { onDestroy } from 'svelte';
@@ -10,8 +11,6 @@
   import Controls from './Controls.svelte';
   import PlayerInfo from './PlayerInfo.svelte';
   import { AssignShortcuts } from '../utils/shortcuts';
-
-  const shortcuts = AssignShortcuts(client.moves, 'mlia');
 
   function SanitizeCtx(ctx) {
     let r = {};
@@ -23,15 +22,42 @@
     return r;
   }
 
-  let { playerID, moves, events } = client;
+  let activeClient = null;
+  let unsubscribe = () => {};
+  let playerID = client.playerID;
+  let moves = client.moves;
+  let events = client.events;
   let ctx = {};
   let G = {};
-  const unsubscribe = client.subscribe((state) => {
-    if (state) ({ G, ctx } = state);
-    ({ playerID, moves, events } = client);
-  });
+  let shortcuts = AssignShortcuts(moves, 'mlia');
 
-  onDestroy(unsubscribe);
+  function syncClientState(nextClient) {
+    ({ playerID, moves, events } = nextClient);
+    shortcuts = AssignShortcuts(moves, 'mlia');
+  }
+
+  function subscribeToClient(nextClient) {
+    unsubscribe();
+    activeClient = nextClient;
+    syncClientState(nextClient);
+    unsubscribe = nextClient.subscribe((state) => {
+      if (state) {
+        ({ G, ctx } = state);
+      } else {
+        G = {};
+        ctx = {};
+      }
+      syncClientState(nextClient);
+    });
+  }
+
+  $: if (client && client !== activeClient) {
+    subscribeToClient(client);
+  }
+
+  onDestroy(() => {
+    unsubscribe();
+  });
 </script>
 
 <style>
@@ -118,4 +144,4 @@
   <JSONTree value={SanitizeCtx(ctx)} />
 </section>
 
-<ClientSwitcher {clientManager} />
+<ClientSwitcher {clientManager} {client} {debuggableClients} />

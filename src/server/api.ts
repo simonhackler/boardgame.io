@@ -75,6 +75,9 @@ const unwrapQuery = (
   query: undefined | string | string[]
 ): string | undefined => (Array.isArray(query) ? query[0] : query);
 
+const getRequestBody = (ctx: Koa.Context): Record<string, any> =>
+  (ctx.request.body ?? {}) as Record<string, any>;
+
 export const configureRouter = ({
   router,
   db,
@@ -109,20 +112,21 @@ export const configureRouter = ({
    * @return - The ID of the created match.
    */
   router.post('/games/:name/create', koaBody(), async (ctx) => {
+    const requestBody = getRequestBody(ctx);
     // The name of the game (for example: tic-tac-toe).
     const gameName = ctx.params.name;
     // User-data to pass to the game setup function.
-    const setupData = ctx.request.body.setupData;
+    const setupData = requestBody.setupData;
     // Whether the game should be excluded from public listing.
-    const unlisted = ctx.request.body.unlisted;
+    const unlisted = requestBody.unlisted;
     // The number of players for this game instance.
-    const numPlayers = Number.parseInt(ctx.request.body.numPlayers);
+    const numPlayers = Number.parseInt(requestBody.numPlayers);
 
     const game = games.find((g) => g.name === gameName);
     if (!game) ctx.throw(404, 'Game ' + gameName + ' not found');
 
     if (
-      ctx.request.body.numPlayers !== undefined &&
+      requestBody.numPlayers !== undefined &&
       (Number.isNaN(numPlayers) ||
         (game.minPlayers && numPlayers < game.minPlayers) ||
         (game.maxPlayers && numPlayers > game.maxPlayers))
@@ -231,9 +235,10 @@ export const configureRouter = ({
    * @return - Player ID and credentials to use when interacting in the joined match.
    */
   router.post('/games/:name/:id/join', koaBody(), async (ctx) => {
-    let playerID = ctx.request.body.playerID;
-    const playerName = ctx.request.body.playerName;
-    const data = ctx.request.body.data;
+    const requestBody = getRequestBody(ctx);
+    let playerID = requestBody.playerID;
+    const playerName = requestBody.playerName;
+    const data = requestBody.data;
     const matchID = ctx.params.id;
     if (!playerName) {
       ctx.throw(403, 'playerName is required');
@@ -287,9 +292,10 @@ export const configureRouter = ({
    * @return - Nothing.
    */
   router.post('/games/:name/:id/leave', koaBody(), async (ctx) => {
+    const requestBody = getRequestBody(ctx);
     const matchID = ctx.params.id;
-    const playerID = ctx.request.body.playerID;
-    const credentials = ctx.request.body.credentials;
+    const playerID = requestBody.playerID;
+    const credentials = requestBody.credentials;
     const { metadata } = await (db as StorageAPI.Async).fetch(matchID, {
       metadata: true,
     });
@@ -332,11 +338,12 @@ export const configureRouter = ({
    * @return - The ID of the new match.
    */
   router.post('/games/:name/:id/playAgain', koaBody(), async (ctx) => {
+    const requestBody = getRequestBody(ctx);
     const gameName = ctx.params.name;
     const matchID = ctx.params.id;
-    const playerID = ctx.request.body.playerID;
-    const credentials = ctx.request.body.credentials;
-    const unlisted = ctx.request.body.unlisted;
+    const playerID = requestBody.playerID;
+    const credentials = requestBody.credentials;
+    const unlisted = requestBody.unlisted;
     const { metadata } = await (db as StorageAPI.Async).fetch(matchID, {
       metadata: true,
     });
@@ -367,10 +374,10 @@ export const configureRouter = ({
     }
 
     // User-data to pass to the game setup function.
-    const setupData = ctx.request.body.setupData || metadata.setupData;
+    const setupData = requestBody.setupData || metadata.setupData;
     // The number of players for this game instance.
     const numPlayers =
-      Number.parseInt(ctx.request.body.numPlayers) ||
+      Number.parseInt(requestBody.numPlayers) ||
       // eslint-disable-next-line unicorn/explicit-length-check
       Object.keys(metadata.players).length;
 
@@ -393,11 +400,12 @@ export const configureRouter = ({
   });
 
   const updatePlayerMetadata = async (ctx: Koa.Context) => {
+    const requestBody = getRequestBody(ctx);
     const matchID = ctx.params.id;
-    const playerID = ctx.request.body.playerID;
-    const credentials = ctx.request.body.credentials;
-    const newName = ctx.request.body.newName;
-    const data = ctx.request.body.data;
+    const playerID = requestBody.playerID;
+    const credentials = requestBody.credentials;
+    const newName = requestBody.newName;
+    const data = requestBody.data;
     const { metadata } = await (db as StorageAPI.Async).fetch(matchID, {
       metadata: true,
     });
