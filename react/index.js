@@ -1,1 +1,1 @@
-module.exports = { ...require('../dist/cjs/react.js') };
+export * from '../dist/esm/react.mjs';

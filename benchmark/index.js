@@ -7,7 +7,7 @@
  */
 
 import Benchmark from 'benchmark';
-import { Client } from '../dist/esm/client';
+import { Client } from '../dist/esm/client.mjs';
 import { InitializeGame } from '../src/core/initialize';
 import { CreateGameReducer } from '../src/core/reducer';
 import { makeMove, gameEvent } from '../src/core/action-creators';

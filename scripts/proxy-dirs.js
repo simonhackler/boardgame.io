@@ -14,14 +14,15 @@ function packageJson(name) {
   const pkg = {
     name: `boardgame.io/${name}`,
     private: true,
+    type: 'module',
     types: './index.d.ts',
     main: './index.js',
-    module: './index.mjs',
+    module: './index.js',
     exports: {
       '.': {
         types: './index.d.ts',
-        import: './index.mjs',
-        require: './index.js',
+        import: './index.js',
+        default: './index.js',
       },
     },
   };
@@ -35,10 +36,6 @@ function makeSubpackage(name) {
   writeFileSync(`${dir}/package.json`, packageJson(name));
   writeFileSync(
     `${dir}/index.js`,
-    `module.exports = { ...require('../dist/cjs/${name}.js') };\n`
-  );
-  writeFileSync(
-    `${dir}/index.mjs`,
     `export * from '../dist/esm/${name}.mjs';\n`
   );
   writeFileSync(

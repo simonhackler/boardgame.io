@@ -1,1 +1,1 @@
-module.exports = { ...require('../dist/cjs/react-native.js') };
+export * from '../dist/esm/react-native.mjs';

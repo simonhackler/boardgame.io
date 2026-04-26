@@ -12,8 +12,8 @@
     "dev:client": "node scripts/dev-client.js",
     "dev:server": "cross-env NODE_ENV=development nodemon -w src -w examples -e js,jsx,ts,tsx,mjs --ignore \"src/**/*.test.ts\" --exec tsx examples/react-web/server.js",
     "build": "run-s build:js build:types proxydirs",
-    "build:js": "node scripts/build.mjs",
-    "build:js:watch": "node scripts/build.mjs --watch",
+    "build:js": "vite build",
+    "build:js:watch": "vite build --watch",
     "build:types": "tsc -p tsconfig.build.json",
     "build:types:watch": "tsc -p tsconfig.build.json --watch",
     "build:watch": "run-p build:js:watch build:types:watch",
@@ -40,83 +40,80 @@
     "clean": "node ./scripts/clean.js"
   },
   "sideEffects": false,
-  "main": "dist/cjs/main.js",
-  "unpkg": "dist/boardgameio.min.js",
+  "main": "dist/esm/main.mjs",
   "module": "dist/esm/main.mjs",
   "types": "dist/types/packages/main.d.ts",
   "exports": {
     ".": {
       "types": "./dist/types/packages/main.d.ts",
       "import": "./dist/esm/main.mjs",
-      "require": "./dist/cjs/main.js"
+      "default": "./dist/esm/main.mjs"
     },
     "./ai": {
       "types": "./dist/types/packages/ai.d.ts",
       "import": "./dist/esm/ai.mjs",
-      "require": "./dist/cjs/ai.js"
+      "default": "./dist/esm/ai.mjs"
     },
     "./client": {
       "types": "./dist/types/packages/client.d.ts",
       "import": "./dist/esm/client.mjs",
-      "require": "./dist/cjs/client.js"
+      "default": "./dist/esm/client.mjs"
     },
     "./core": {
       "types": "./dist/types/packages/core.d.ts",
       "import": "./dist/esm/core.mjs",
-      "require": "./dist/cjs/core.js"
+      "default": "./dist/esm/core.mjs"
     },
     "./debug": {
       "types": "./dist/types/packages/debug.d.ts",
       "import": "./dist/esm/debug.mjs",
-      "require": "./dist/cjs/debug.js"
+      "default": "./dist/esm/debug.mjs"
     },
     "./internal": {
       "types": "./dist/types/packages/internal.d.ts",
       "import": "./dist/esm/internal.mjs",
-      "require": "./dist/cjs/internal.js"
+      "default": "./dist/esm/internal.mjs"
     },
     "./master": {
       "types": "./dist/types/packages/master.d.ts",
       "import": "./dist/esm/master.mjs",
-      "require": "./dist/cjs/master.js"
+      "default": "./dist/esm/master.mjs"
     },
     "./multiplayer": {
       "types": "./dist/types/packages/multiplayer.d.ts",
       "import": "./dist/esm/multiplayer.mjs",
-      "require": "./dist/cjs/multiplayer.js"
+      "default": "./dist/esm/multiplayer.mjs"
     },
     "./plugins": {
       "types": "./dist/types/packages/plugins.d.ts",
       "import": "./dist/esm/plugins.mjs",
-      "require": "./dist/cjs/plugins.js"
+      "default": "./dist/esm/plugins.mjs"
     },
     "./react": {
       "types": "./dist/types/packages/react.d.ts",
       "import": "./dist/esm/react.mjs",
-      "require": "./dist/cjs/react.js"
+      "default": "./dist/esm/react.mjs"
     },
     "./react-native": {
       "types": "./dist/types/packages/react-native.d.ts",
       "import": "./dist/esm/react-native.mjs",
-      "require": "./dist/cjs/react-native.js"
+      "default": "./dist/esm/react-native.mjs"
     },
     "./server": {
       "types": "./dist/types/packages/server.d.ts",
       "import": "./dist/esm/server.mjs",
-      "require": "./dist/cjs/server.js"
+      "default": "./dist/esm/server.mjs"
     },
     "./testing": {
       "types": "./dist/types/packages/testing.d.ts",
       "import": "./dist/esm/testing.mjs",
-      "require": "./dist/cjs/testing.js"
+      "default": "./dist/esm/testing.mjs"
     },
     "./package.json": "./package.json"
   },
   "files": [
     "src",
-    "dist/boardgameio.min.js",
     "dist/esm",
-    "dist/cjs",
     "dist/types",
     "client",
     "core",

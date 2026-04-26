@@ -1,1 +1,1 @@
-module.exports = { ...require('../dist/cjs/multiplayer.js') };
+export * from '../dist/esm/multiplayer.mjs';
