@@ -7,31 +7,75 @@
  */
 
 import React from 'react';
+import { act } from '@testing-library/react';
 import Lobby from './react';
-import Enzyme from 'enzyme';
-import Adapter from 'enzyme-adapter-react-16';
 import { removeCookie, saveCookie } from './cookie';
+import {
+  actAsync,
+  change,
+  click,
+  keyPress,
+  renderClassComponent,
+} from '../testing/react-test-utils';
 
-/* mock server requests */
-global.fetch = jest
-  .fn()
-  .mockReturnValue({ ok: true, status: 200, json: () => [] });
+global.fetch = jest.fn().mockReturnValue({
+  ok: true,
+  status: 200,
+  json: () => [],
+});
 
-/* mock 'Client' component */
 function NullComponent() {
-  return '<noscript />';
+  return null;
 }
 
-Enzyme.configure({ adapter: new Adapter() });
+const getInput = (container: HTMLElement) =>
+  container.querySelector('input') as HTMLInputElement;
+
+const getButtonsByText = (container: HTMLElement, label: string) =>
+  [...container.querySelectorAll('button')].filter(
+    (button) => button.textContent === label
+  );
+
+const getRows = (container: HTMLElement) => [
+  ...container.querySelectorAll('tbody tr'),
+];
+
+const getSelects = (container: HTMLElement) =>
+  [...container.querySelectorAll('select')] as HTMLSelectElement[];
+
+const getErrorText = (container: HTMLElement) =>
+  container.querySelector('.error-msg')?.textContent?.trim() ?? '';
+
+const getInstancesErrorText = (container: HTMLElement) =>
+  container.querySelector('#instances .error-msg')?.textContent?.trim() ?? '';
+
+const setMatches = (
+  lobby: ReturnType<typeof renderClassComponent>,
+  matches
+) => {
+  act(() => {
+    (lobby.getInstance() as any).connection.matches = matches;
+    (lobby.getInstance() as any).forceUpdate();
+  });
+};
 
 describe('lobby', () => {
-  let lobby;
+  let lobby: ReturnType<typeof renderClassComponent> | undefined;
   const spy = jest.fn();
   let setIntervalSpy;
   let clearIntervalSpy;
   let components: any[];
+  const mountedLobby = () => {
+    if (!lobby) {
+      throw new Error('Lobby not mounted');
+    }
 
-  beforeEach(async () => {
+    return lobby;
+  };
+
+  const lobbyInstance = () => mountedLobby().getInstance() as any;
+
+  beforeEach(() => {
     setIntervalSpy = jest.spyOn(global, 'setInterval');
     clearIntervalSpy = jest.spyOn(global, 'clearInterval');
     components = [
@@ -48,6 +92,8 @@ describe('lobby', () => {
   });
 
   afterEach(() => {
+    lobby?.unmount();
+    lobby = undefined;
     spy.mockReset();
     setIntervalSpy.mockRestore();
     clearIntervalSpy.mockRestore();
@@ -55,16 +101,19 @@ describe('lobby', () => {
 
   describe('specify servers', () => {
     test('gameServer', () => {
-      const spy = jest.fn();
-      const lobby: any = Enzyme.mount(
-        <Lobby
-          gameComponents={components}
-          clientFactory={spy.mockReturnValue(NullComponent)}
-          gameServer="localhost:9000"
-        />
-      );
-      lobby.instance()._startMatch('GameName1', { numPlayers: 2 });
-      expect(spy).toHaveBeenCalledWith(
+      const clientFactory = jest.fn().mockReturnValue(NullComponent);
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+        clientFactory,
+        gameServer: 'localhost:9000',
+      });
+
+      act(() => {
+        (lobby.getInstance() as any)._startMatch('GameName1', {
+          numPlayers: 2,
+        });
+      });
+      expect(clientFactory).toHaveBeenCalledWith(
         expect.objectContaining({
           multiplayer: expect.anything(),
         })
@@ -73,63 +122,54 @@ describe('lobby', () => {
   });
 
   describe('login/logout', () => {
-    beforeEach(async () => {
-      lobby = Enzyme.mount(<Lobby gameComponents={components} />);
+    beforeEach(() => {
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+      });
     });
 
     test('changing prop debug', () => {
       expect(() => {
-        lobby.setProps({
-          debug: !lobby.props().debug,
+        mountedLobby().setProps({
+          debug: !lobbyInstance().props.debug,
         });
       }).not.toThrow();
     });
 
     describe('login succeeds', () => {
-      beforeEach(async () => {
-        lobby
-          .find('LobbyLoginForm')
-          .find('input')
-          .props()
-          .onChange({ target: { value: 'Mark' } });
+      beforeEach(() => {
+        change(getInput(mountedLobby().container), 'Mark');
       });
+
       test('by clicking', () => {
-        lobby.find('LobbyLoginForm').find('button').simulate('click');
-        expect(lobby.instance().state.playerName).toBe('Mark');
+        click(getButtonsByText(mountedLobby().container, 'Enter')[0]);
+        expect(lobbyInstance().state.playerName).toBe('Mark');
       });
+
       test('by pressing enter', () => {
-        lobby
-          .find('LobbyLoginForm')
-          .find('input')
-          .props()
-          .onKeyPress({ key: 'Enter' });
-        expect(lobby.instance().state.playerName).toBe('Mark');
+        keyPress(getInput(mountedLobby().container), 'Enter');
+        expect(lobbyInstance().state.playerName).toBe('Mark');
       });
     });
 
     describe('login fails', () => {
       test('if no name entered', () => {
-        lobby
-          .find('LobbyLoginForm')
-          .find('input')
-          .props()
-          .onChange({ target: { value: '' } });
-        lobby.find('LobbyLoginForm').find('button').simulate('click');
-        expect(lobby.find('LobbyLoginForm').find('.error-msg').text()).not.toBe(
-          ''
-        );
+        change(getInput(mountedLobby().container), '');
+        click(getButtonsByText(mountedLobby().container, 'Enter')[0]);
+        expect(getErrorText(mountedLobby().container)).not.toBe('');
       });
+
       test('invalid key press', () => {
-        const input = lobby.find('LobbyLoginForm').find('input');
-        const currentValue = input.instance().value;
-        input.props().onKeyPress({ key: 'Wololo' });
-        expect(input.instance().value).toBe(currentValue);
+        const input = getInput(mountedLobby().container);
+        const currentValue = input.value;
+        keyPress(input, 'Wololo');
+        expect(input.value).toBe(currentValue);
       });
     });
 
     describe('exiting lobby', () => {
-      beforeEach(async () => {
-        lobby.instance().connection.matches = [
+      beforeEach(() => {
+        setMatches(mountedLobby(), [
           {
             matchID: 'matchID1',
             players: {
@@ -138,21 +178,23 @@ describe('lobby', () => {
             },
             gameName: 'GameName1',
           },
-        ];
-        lobby.instance().forceUpdate();
-        lobby.update();
+        ]);
       });
-      test('disconnect from server', async () => {
-        lobby.instance().connection.disconnect = spy;
-        lobby.find('#lobby-exit').find('button').simulate('click');
+
+      test('disconnect from server', () => {
+        lobbyInstance().connection.disconnect = spy;
+        click(
+          mountedLobby().container.querySelector(
+            '#lobby-exit button'
+          ) as HTMLButtonElement
+        );
         expect(spy).toHaveBeenCalledWith();
       });
     });
   });
 
   describe('refresh during game', () => {
-    beforeEach(async () => {
-      // initial state = phase 'play'
+    beforeEach(() => {
       saveCookie(
         'lobbyState',
         {
@@ -161,31 +203,35 @@ describe('lobby', () => {
         },
         { path: '/' }
       );
-      lobby = Enzyme.mount(<Lobby gameComponents={components} />);
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+      });
     });
+
     afterEach(() => {
       removeCookie('lobbyState', { path: '/' });
     });
-    test('reset phase to list', async () => {
-      expect(lobby.instance().state.phase).toBe('list');
+
+    test('reset phase to list', () => {
+      expect(lobbyInstance().state.phase).toBe('list');
     });
   });
 
   describe('refresh interval triggering', () => {
     test('refresh does not start on initial component mount', () => {
-      lobby = Enzyme.mount(<Lobby gameComponents={components} />);
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+      });
 
       expect(setIntervalSpy).not.toHaveBeenCalled();
     });
 
     test('refresh starts when transitioning from ENTER lobby to LIST lobby', () => {
-      lobby = Enzyme.mount(<Lobby gameComponents={components} />);
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+      });
 
-      lobby
-        .find('LobbyLoginForm')
-        .find('input')
-        .props()
-        .onKeyPress({ key: 'Enter' });
+      click(getButtonsByText(lobby.container, 'Enter')[0]);
 
       expect(setIntervalSpy).toHaveBeenCalledTimes(1);
       expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 2000);
@@ -200,10 +246,14 @@ describe('lobby', () => {
         },
         { path: '/' }
       );
-      lobby = Enzyme.mount(<Lobby gameComponents={components} />);
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+      });
 
       expect(setIntervalSpy).toHaveBeenCalledTimes(1);
       expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 2000);
+
+      removeCookie('lobbyState', { path: '/' });
     });
 
     test('refresh stops when transitioning from LIST to PLAY', () => {
@@ -215,50 +265,50 @@ describe('lobby', () => {
         },
         { path: '/' }
       );
-      lobby = Enzyme.mount(<Lobby gameComponents={components} />);
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+      });
 
-      lobby.instance()._startMatch('GameName1', { numPlayers: 2 });
+      (lobby.getInstance() as any)._startMatch('GameName1', { numPlayers: 2 });
 
       expect(clearIntervalSpy).toHaveBeenCalledWith(
-        lobby.instance()._currentInterval
+        (lobby.getInstance() as any)._currentInterval
       );
+
+      removeCookie('lobbyState', { path: '/' });
     });
   });
 
   describe('refresh interval tracking', () => {
     beforeEach(() => {
-      lobby = Enzyme.mount(<Lobby gameComponents={components} />);
-      lobby
-        .find('LobbyLoginForm')
-        .find('input')
-        .props()
-        .onKeyPress({ key: 'Enter' });
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+      });
+      click(getButtonsByText(lobby.container, 'Enter')[0]);
     });
 
-    afterEach(() => lobby.unmount());
-
     test('lobby stores an interval ID', () => {
-      const { _currentInterval } = lobby.instance();
+      const { _currentInterval } = lobbyInstance();
       expect(_currentInterval).toEqual(expect.any(Number));
     });
 
     test('updating interval prop, updates internal interval ID', () => {
-      const { _currentInterval } = lobby.instance();
-      lobby.setProps({ refreshInterval: 10000 });
-      expect(lobby.instance()._currentInterval).not.toEqual(_currentInterval);
+      const { _currentInterval } = lobbyInstance();
+      mountedLobby().setProps({ refreshInterval: 10000 });
+      expect(lobbyInstance()._currentInterval).not.toEqual(_currentInterval);
     });
 
     test('updating other props does not update interval ID', () => {
-      const { _currentInterval } = lobby.instance();
-      lobby.setProps({ debug: true });
-      expect(lobby.instance()._currentInterval).toEqual(_currentInterval);
+      const { _currentInterval } = lobbyInstance();
+      mountedLobby().setProps({ debug: true });
+      expect(lobbyInstance()._currentInterval).toEqual(_currentInterval);
     });
   });
 
   describe('matches list', () => {
     const spyClient = jest.fn();
-    beforeEach(async () => {
-      // initial state = logged-in as 'Bob'
+
+    beforeEach(() => {
       saveCookie(
         'lobbyState',
         {
@@ -267,13 +317,10 @@ describe('lobby', () => {
         },
         { path: '/' }
       );
-      lobby = Enzyme.mount(
-        <Lobby
-          gameComponents={components}
-          // stub for Client factory
-          clientFactory={spyClient.mockReturnValue(NullComponent)}
-        />
-      );
+      lobby = renderClassComponent(Lobby, {
+        gameComponents: components,
+        clientFactory: spyClient.mockReturnValue(NullComponent),
+      });
     });
 
     afterEach(() => {
@@ -282,72 +329,56 @@ describe('lobby', () => {
     });
 
     describe('creating a match', () => {
-      beforeEach(async () => {
-        lobby.instance().connection.matches = [
+      beforeEach(() => {
+        setMatches(mountedLobby(), [
           {
             matchID: 'matchID1',
             players: { '0': { id: 0 } },
             gameName: 'GameName1',
           },
-        ];
-        lobby.instance().forceUpdate();
-        lobby.update();
+        ]);
       });
 
       test('match with default number of players', () => {
-        lobby.instance().connection.create = spy;
-        lobby.find('LobbyCreateMatchForm').find('button').simulate('click');
+        lobbyInstance().connection.create = spy;
+        click(getButtonsByText(mountedLobby().container, 'Create')[0]);
         expect(spy).toHaveBeenCalledWith('GameName1', 3);
       });
+
       test('match with 2 players', () => {
-        lobby.instance().connection.create = spy;
-        lobby
-          .find('LobbyCreateMatchForm')
-          .find('select')
-          .first()
-          .props()
-          .onChange({ target: { value: '1' } });
-        lobby
-          .find('LobbyCreateMatchForm')
-          .find('select')
-          .at(1)
-          .props()
-          .onChange({ target: { value: '2' } });
-        lobby.find('LobbyCreateMatchForm').find('button').simulate('click');
+        lobbyInstance().connection.create = spy;
+        const selects = getSelects(mountedLobby().container);
+        change(selects[0], '1');
+        change(getSelects(mountedLobby().container)[1], '2');
+        click(getButtonsByText(mountedLobby().container, 'Create')[0]);
         expect(spy).toHaveBeenCalledWith('GameName2', 2);
       });
+
       test('when server request fails', async () => {
-        lobby.instance().connection.create = spy.mockImplementation(() => {
+        lobbyInstance().connection.create = spy.mockImplementation(() => {
           throw new Error('fail');
         });
-        await lobby
-          .find('LobbyCreateMatchForm')
-          .find('button')
-          .simulate('click');
-        expect(lobby.find('#instances').find('.error-msg').text()).not.toBe('');
+        await actAsync(async () => {
+          await lobbyInstance()._createMatch('GameName1', 3);
+        });
+        expect(getInstancesErrorText(mountedLobby().container)).not.toBe('');
       });
-      test('when game has no boundaries on the number of players', async () => {
-        // select 2nd game
-        lobby
-          .find('LobbyCreateMatchForm')
-          .find('select')
-          .first()
-          .props()
-          .onChange({ target: { value: '1' } });
-        expect(
-          lobby.find('LobbyCreateMatchForm').find('select').at(1).text()
-        ).toBe('1234');
+
+      test('when game has no boundaries on the number of players', () => {
+        change(getSelects(mountedLobby().container)[0], '1');
+        expect(getSelects(mountedLobby().container)[1].textContent).toBe(
+          '1234'
+        );
       });
-      test('when game has boundaries on the number of players', async () => {
-        expect(
-          lobby.find('LobbyCreateMatchForm').find('select').at(1).text()
-        ).toBe('345');
+
+      test('when game has boundaries on the number of players', () => {
+        expect(getSelects(mountedLobby().container)[1].textContent).toBe('345');
       });
     });
 
     describe('joining a match', () => {
-      beforeEach(async () => {
-        lobby.instance().connection.matches = [
+      beforeEach(() => {
+        setMatches(mountedLobby(), [
           {
             matchID: 'matchID1',
             players: { '0': { id: 0 } },
@@ -358,43 +389,39 @@ describe('lobby', () => {
             players: { '0': { id: 0, name: 'Bob' } },
             gameName: 'GameName1',
           },
-        ];
-        lobby.instance().forceUpdate();
-        lobby.update();
+        ]);
       });
+
       test('when match is empty', () => {
-        // join 1st match
-        lobby.instance().connection.join = spy;
-        lobby
-          .find('LobbyMatchInstance')
-          .first()
-          .find('button')
-          .simulate('click');
+        lobbyInstance().connection.join = spy;
+        click(
+          getRows(mountedLobby().container)[0].querySelector(
+            'button'
+          ) as Element
+        );
         expect(spy).toHaveBeenCalledWith('GameName1', 'matchID1', '0');
       });
+
       test('when match is full', () => {
-        // try 2nd match
-        expect(lobby.find('LobbyMatchInstance').at(1).text()).toContain(
+        expect(getRows(mountedLobby().container)[1].textContent).toContain(
           'RUNNING'
         );
       });
+
       test('when server request fails', async () => {
-        lobby.instance().connection.join = spy.mockImplementation(() => {
+        lobbyInstance().connection.join = spy.mockImplementation(() => {
           throw new Error('fail');
         });
-        // join 1st match
-        await lobby
-          .find('LobbyMatchInstance')
-          .first()
-          .find('button')
-          .simulate('click');
-        expect(lobby.find('#instances').find('.error-msg').text()).not.toBe('');
+        await actAsync(async () => {
+          await lobbyInstance()._joinMatch('GameName1', 'matchID1', '0');
+        });
+        expect(getInstancesErrorText(mountedLobby().container)).not.toBe('');
       });
     });
 
     describe('leaving a match', () => {
-      beforeEach(async () => {
-        lobby.instance().connection.matches = [
+      beforeEach(() => {
+        setMatches(mountedLobby(), [
           {
             matchID: 'matchID1',
             players: {
@@ -403,28 +430,33 @@ describe('lobby', () => {
             },
             gameName: 'GameName1',
           },
-        ];
-        lobby.instance().forceUpdate();
-        lobby.update();
+        ]);
       });
+
       test('shall leave a match', () => {
-        // leave match
-        lobby.instance().connection.leave = spy;
-        lobby.find('LobbyMatchInstance').find('button').simulate('click');
+        lobbyInstance().connection.leave = spy;
+        click(
+          getRows(mountedLobby().container)[0].querySelector(
+            'button'
+          ) as Element
+        );
         expect(spy).toHaveBeenCalledWith('GameName1', 'matchID1');
       });
+
       test('when server request fails', async () => {
-        lobby.instance().connection.leave = spy.mockImplementation(() => {
+        lobbyInstance().connection.leave = spy.mockImplementation(() => {
           throw new Error('fail');
         });
-        await lobby.find('LobbyMatchInstance').find('button').simulate('click');
-        expect(lobby.find('#instances').find('.error-msg').text()).not.toBe('');
+        await actAsync(async () => {
+          await lobbyInstance()._leaveMatch('GameName1', 'matchID1');
+        });
+        expect(getInstancesErrorText(mountedLobby().container)).not.toBe('');
       });
     });
 
     describe('starting a game', () => {
-      beforeEach(async () => {
-        lobby.instance().connection.matches = [
+      beforeEach(() => {
+        setMatches(mountedLobby(), [
           {
             matchID: 'matchID1',
             players: {
@@ -448,21 +480,17 @@ describe('lobby', () => {
             players: { '0': { id: 0, name: 'Zoe' } },
             gameName: 'GameNameUnknown',
           },
-        ];
-        lobby.instance().forceUpdate();
-        lobby.update();
+        ]);
       });
 
       test('if player has joined the game', () => {
-        lobby.instance().connection.playerCredentials = 'SECRET1';
-        lobby
-          .find('LobbyMatchInstance')
-          .first()
-          .find('button')
-
-          .first()
-          .simulate('click');
-        expect(lobby.instance().state.runningMatch).toEqual({
+        lobbyInstance().connection.playerCredentials = 'SECRET1';
+        click(
+          getRows(mountedLobby().container)[0].querySelector(
+            'button'
+          ) as Element
+        );
+        expect(lobbyInstance().state.runningMatch).toEqual({
           app: NullComponent,
           matchID: 'matchID1',
           playerID: '0',
@@ -477,8 +505,12 @@ describe('lobby', () => {
       });
 
       test('if player is spectator', () => {
-        lobby.find('LobbyMatchInstance').at(1).find('button').simulate('click');
-        expect(lobby.instance().state.runningMatch).toEqual({
+        click(
+          getRows(mountedLobby().container)[1].querySelector(
+            'button'
+          ) as Element
+        );
+        expect(lobbyInstance().state.runningMatch).toEqual({
           app: NullComponent,
           credentials: undefined,
           matchID: 'matchID2',
@@ -487,28 +519,33 @@ describe('lobby', () => {
       });
 
       test('if game is not supported', () => {
-        lobby.find('LobbyMatchInstance').at(3).find('button').simulate('click');
+        click(
+          getRows(mountedLobby().container)[3].querySelector(
+            'button'
+          ) as Element
+        );
         expect(spy).not.toHaveBeenCalled();
-        expect(lobby.find('#instances').find('.error-msg').text()).not.toBe('');
+        expect(getInstancesErrorText(mountedLobby().container)).not.toBe('');
       });
 
       test('if game is monoplayer', () => {
-        lobby
-          .find('LobbyMatchInstance')
-          .at(2)
-          .find('button')
-
-          .first()
-          .simulate('click');
-        expect(spy).not.toHaveBeenCalledWith(expect.anything(), {
+        click(
+          getRows(mountedLobby().container)[2].querySelector(
+            'button'
+          ) as Element
+        );
+        expect(lobbyInstance().state.runningMatch).toEqual({
+          app: NullComponent,
+          credentials: undefined,
           matchID: 'matchID3',
+          playerID: '0',
         });
       });
     });
 
     describe('exiting during game', () => {
-      beforeEach(async () => {
-        lobby.instance().connection.matches = [
+      beforeEach(() => {
+        setMatches(mountedLobby(), [
           {
             matchID: 'matchID1',
             players: {
@@ -517,37 +554,38 @@ describe('lobby', () => {
             },
             gameName: 'GameName1',
           },
-        ];
-        lobby.instance().forceUpdate();
-        lobby.update();
+        ]);
       });
+
       test('reset game', () => {
-        lobby.instance().connection.playerCredentials = 'SECRET1';
-        // start game
-        lobby
-          .find('LobbyMatchInstance')
-          .first()
-          .find('button')
-          .first()
-          .simulate('click');
-        // exit game
-        lobby.find('#match-exit').find('button').simulate('click');
-        expect(lobby.instance().state.runningMatch).toEqual(null);
-        expect(lobby.instance().state.phase).toEqual('list');
+        lobbyInstance().connection.playerCredentials = 'SECRET1';
+        click(
+          getRows(mountedLobby().container)[0].querySelector(
+            'button'
+          ) as Element
+        );
+        click(
+          mountedLobby().container.querySelector(
+            '#match-exit button'
+          ) as HTMLButtonElement
+        );
+        expect(lobbyInstance().state.runningMatch).toEqual(null);
+        expect(lobbyInstance().state.phase).toEqual('list');
       });
     });
 
     describe('custom renderer', () => {
       test('should render custom lobby ui', () => {
-        const lobby = Enzyme.mount(
-          <Lobby gameComponents={[]} renderer={() => <div>Foo</div>} />
-        );
+        lobby = renderClassComponent(Lobby, {
+          gameComponents: [],
+          renderer: () => <div>Foo</div>,
+        });
 
-        expect(lobby.html()).toEqual('<div>Foo</div>');
+        expect(lobby.container.innerHTML).toEqual('<div>Foo</div>');
       });
 
       test('should render custom lobby with games list', () => {
-        const components: any[] = [
+        const localComponents: any[] = [
           { game: { name: 'GameName1' } },
           { game: { name: 'GameName2' } },
         ];
@@ -559,16 +597,16 @@ describe('lobby', () => {
           </div>
         );
 
-        const lobby = Enzyme.mount(
-          <Lobby
-            gameComponents={components}
-            renderer={({ gameComponents }) => (
-              <CustomLobbyUI gameComponents={gameComponents} />
-            )}
-          />
-        );
+        lobby = renderClassComponent(Lobby, {
+          gameComponents: localComponents,
+          renderer: ({ gameComponents }) => (
+            <CustomLobbyUI gameComponents={gameComponents} />
+          ),
+        });
 
-        expect(lobby.html()).toEqual('<div>GameName1,GameName2</div>');
+        expect(lobby.container.innerHTML).toEqual(
+          '<div>GameName1,GameName2</div>'
+        );
       });
 
       test('should change lobby phase when click on custom enter button', () => {
@@ -576,18 +614,16 @@ describe('lobby', () => {
           <button onClick={() => onEnterLobby('Alex')}>Enter</button>
         );
 
-        const lobby: any = Enzyme.mount(
-          <Lobby
-            gameComponents={[]}
-            renderer={({ handleEnterLobby }) => (
-              <CustomLobbyUI onEnterLobby={handleEnterLobby} />
-            )}
-          />
-        );
-        lobby.find('button').simulate('click');
+        lobby = renderClassComponent(Lobby, {
+          gameComponents: [],
+          renderer: ({ handleEnterLobby }) => (
+            <CustomLobbyUI onEnterLobby={handleEnterLobby} />
+          ),
+        });
+        click(lobby.container.querySelector('button') as HTMLButtonElement);
 
-        expect(lobby.instance().state.phase).toEqual('list');
-        expect(lobby.instance().state.playerName).toEqual('Alex');
+        expect((lobby.getInstance() as any).state.phase).toEqual('list');
+        expect((lobby.getInstance() as any).state.playerName).toEqual('Alex');
       });
     });
   });

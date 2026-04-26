@@ -7,48 +7,45 @@
  */
 
 import React from 'react';
+import { fireEvent, render } from '@testing-library/react';
 import { Checkerboard } from './checkerboard';
+import { algebraicToCartesian } from './checkerboard';
 import { Token } from 'boardgame.io/ui';
-import Enzyme from 'enzyme';
-import Adapter from 'enzyme-adapter-react-16';
-
-Enzyme.configure({ adapter: new Adapter() });
 
 test('render squares correctly', () => {
-  const grid = Enzyme.mount(<Checkerboard />);
-  expect(grid.find('rect')).toHaveLength(64);
+  const { container } = render(<Checkerboard />);
+  expect(container.querySelectorAll('rect')).toHaveLength(64);
 });
 
 test('position', () => {
-  const grid = Enzyme.shallow(
+  const { container } = render(
     <Checkerboard>
       <Token square="b5">
         <circle r="0.25" fill="red" />
       </Token>
     </Checkerboard>
   );
-  expect(grid.html()).toContain('translate(1, 3)');
+  expect(container.innerHTML).toContain('translate(1, 3)');
 });
 
 test('click', () => {
   const onClick = jest.fn();
-  const grid = Enzyme.mount(<Checkerboard onClick={onClick} />);
-  grid.find('rect').at(5).simulate('click');
+  const { container } = render(<Checkerboard onClick={onClick} />);
+  fireEvent.click(container.querySelectorAll('rect')[5]);
   expect(onClick).toHaveBeenCalledWith({ square: 'a3' });
 });
 
 test('invalid square', () => {
-  let invalidSquare = () => {
-    Enzyme.shallow(<Checkerboard />)
-      .instance()
-      .algebraicCord({ square: '*1' });
-  };
-  expect(invalidSquare).toThrow();
+  expect(() => algebraicToCartesian('*1')).toThrow(
+    'Invalid square provided: *1'
+  );
 });
 
 test('colorMap', () => {
-  const grid = Enzyme.mount(
+  const { container } = render(
     <Checkerboard highlightedSquares={{ a5: 'blue' }} />
   );
-  expect(grid.find('rect').at(3).html()).toContain('blue');
+  expect(container.querySelectorAll('rect')[3].getAttribute('style')).toContain(
+    'blue'
+  );
 });

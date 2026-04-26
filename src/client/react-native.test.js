@@ -5,14 +5,13 @@
  * license that can be found in the LICENSE file or at
  * https://opensource.org/licenses/MIT.
  */
-/* eslint-disable unicorn/no-array-callback-reference */
 
 import React from 'react';
+import { act } from '@testing-library/react';
 import { Client } from './react-native';
-import Enzyme from 'enzyme';
-import Adapter from 'enzyme-adapter-react-16';
 import { Local } from './transport/local';
 import { Transport } from './transport/transport';
+import { renderClassComponent } from '../testing/react-test-utils';
 
 class NoConnectionTransport extends Transport {
   connect() {}
@@ -25,13 +24,18 @@ class NoConnectionTransport extends Transport {
   updateCredentials() {}
 }
 
-Enzyme.configure({ adapter: new Adapter() });
+let latestBoardProps;
 
 class TestBoard extends React.Component {
   render() {
+    latestBoardProps = this.props;
     return <div id="board">Board</div>;
   }
 }
+
+beforeEach(() => {
+  latestBoardProps = undefined;
+});
 
 test('board is rendered', () => {
   const Board = Client({
@@ -39,11 +43,10 @@ test('board is rendered', () => {
     board: TestBoard,
   });
 
-  const game = Enzyme.mount(<Board />);
-  const board = game.find(TestBoard);
+  const game = renderClassComponent(Board, {});
 
-  expect(board.props().isActive).toBe(true);
-  expect(board.text()).toBe('Board');
+  expect(latestBoardProps.isActive).toBe(true);
+  expect(game.container.textContent).toContain('Board');
 
   game.unmount();
 });
@@ -58,11 +61,9 @@ test('board is rendered with custom loading', () => {
     multiplayer: (opts) => new NoConnectionTransport(opts),
   });
 
-  const game = Enzyme.mount(<Board />);
-  const loadingComponent = game.find(Loading);
+  const game = renderClassComponent(Board, {});
 
-  expect(loadingComponent.props()).toEqual({});
-  expect(loadingComponent.text()).toBe('connecting...');
+  expect(game.container.textContent).toContain('connecting...');
 
   game.unmount();
 });
@@ -72,9 +73,12 @@ test('board props', () => {
     game: {},
     board: TestBoard,
   });
-  const board = Enzyme.mount(<Board />).find(TestBoard);
-  expect(board.props().isMultiplayer).toEqual(false);
-  expect(board.props().isActive).toBe(true);
+  const game = renderClassComponent(Board, {});
+
+  expect(latestBoardProps.isMultiplayer).toEqual(false);
+  expect(latestBoardProps.isActive).toBe(true);
+
+  game.unmount();
 });
 
 test('can pass extra props to Client', () => {
@@ -82,11 +86,15 @@ test('can pass extra props to Client', () => {
     game: {},
     board: TestBoard,
   });
-  const board = Enzyme.mount(
-    <Board doStuff={() => true} extraValue={55} />
-  ).find(TestBoard);
-  expect(board.props().doStuff()).toBe(true);
-  expect(board.props().extraValue).toBe(55);
+  const game = renderClassComponent(Board, {
+    doStuff: () => true,
+    extraValue: 55,
+  });
+
+  expect(latestBoardProps.doStuff()).toBe(true);
+  expect(latestBoardProps.extraValue).toBe(55);
+
+  game.unmount();
 });
 
 test('can pass empty board', () => {
@@ -94,8 +102,10 @@ test('can pass empty board', () => {
     game: {},
   });
 
-  const game = Enzyme.mount(<Board />);
-  expect(game).not.toBe(undefined);
+  const game = renderClassComponent(Board, {});
+  expect(game.getInstance()).toBeTruthy();
+
+  game.unmount();
 });
 
 test('move api', () => {
@@ -108,21 +118,19 @@ test('move api', () => {
     board: TestBoard,
   });
 
-  const game = Enzyme.mount(<Board />);
-  const board = game.find('TestBoard').instance();
+  const game = renderClassComponent(Board, {});
 
-  expect(board.props.G).toEqual({});
-  board.props.moves.A(42);
-  expect(board.props.G).toEqual({ arg: 42 });
+  expect(latestBoardProps.G).toEqual({});
+  act(() => {
+    latestBoardProps.moves.A(42);
+  });
+  expect(latestBoardProps.G).toEqual({ arg: 42 });
+
+  game.unmount();
 });
 
 test('update matchID / playerID', () => {
-  let Board = null;
-  let game = null;
-
-  // No multiplayer.
-
-  Board = Client({
+  let Board = Client({
     game: {
       moves: {
         A: (_, arg) => ({ arg }),
@@ -130,12 +138,13 @@ test('update matchID / playerID', () => {
     },
     board: TestBoard,
   });
-  game = Enzyme.mount(<Board />);
+  let game = renderClassComponent(Board, {});
+
   game.setProps({ matchID: 'a' });
   game.setProps({ playerID: '3' });
-  expect(game.instance().transport).toBe(undefined);
+  expect(game.getInstance().transport).toBeUndefined();
 
-  // Multiplayer.
+  game.unmount();
 
   Board = Client({
     game: {
@@ -146,23 +155,29 @@ test('update matchID / playerID', () => {
     board: TestBoard,
     multiplayer: Local(),
   });
-  game = Enzyme.mount(<Board matchID="a" playerID="1" credentials="foo" />);
-  const m = game.instance().client.transport;
-  const g = game.instance().client;
+  game = renderClassComponent(Board, {
+    matchID: 'a',
+    playerID: '1',
+    credentials: 'foo',
+  });
 
-  const spy1 = jest.spyOn(m, 'updateMatchID');
-  const spy2 = jest.spyOn(m, 'updatePlayerID');
-  const spy3 = jest.spyOn(g, 'updateCredentials');
+  const wrappedBoard = game.getInstance();
+  const transport = wrappedBoard.client.transport;
+  const client = wrappedBoard.client;
 
-  expect(m.matchID).toBe('a');
-  expect(m.playerID).toBe('1');
+  const spy1 = jest.spyOn(transport, 'updateMatchID');
+  const spy2 = jest.spyOn(transport, 'updatePlayerID');
+  const spy3 = jest.spyOn(client, 'updateCredentials');
+
+  expect(transport.matchID).toBe('a');
+  expect(transport.playerID).toBe('1');
 
   game.setProps({ matchID: 'a' });
   game.setProps({ playerID: '1' });
   game.setProps({ credentials: 'foo' });
 
-  expect(m.matchID).toBe('a');
-  expect(m.playerID).toBe('1');
+  expect(transport.matchID).toBe('a');
+  expect(transport.playerID).toBe('1');
   expect(spy1).not.toHaveBeenCalled();
   expect(spy2).not.toHaveBeenCalled();
   expect(spy3).not.toHaveBeenCalled();
@@ -171,11 +186,13 @@ test('update matchID / playerID', () => {
   game.setProps({ playerID: 'next' });
   game.setProps({ credentials: 'bar' });
 
-  expect(m.matchID).toBe('next');
-  expect(m.playerID).toBe('next');
+  expect(transport.matchID).toBe('next');
+  expect(transport.playerID).toBe('next');
   expect(spy1).toHaveBeenCalled();
   expect(spy2).toHaveBeenCalled();
   expect(spy3).toHaveBeenCalled();
+
+  game.unmount();
 });
 
 test('local playerView', () => {
@@ -188,9 +205,10 @@ test('local playerView', () => {
     numPlayers: 2,
   });
 
-  const game = Enzyme.mount(<Board playerID="1" />);
-  const board = game.find('TestBoard').instance();
-  expect(board.props.G).toEqual({ stripped: '1' });
+  const game = renderClassComponent(Board, { playerID: '1' });
+  expect(latestBoardProps.G).toEqual({ stripped: '1' });
+
+  game.unmount();
 });
 
 test('reset Game', () => {
@@ -203,17 +221,24 @@ test('reset Game', () => {
     board: TestBoard,
   });
 
-  const game = Enzyme.mount(<Board />);
-  const board = game.find('TestBoard').instance();
+  const game = renderClassComponent(Board, {});
+  const initial = {
+    G: { ...latestBoardProps.G },
+    ctx: { ...latestBoardProps.ctx },
+  };
 
-  const initial = { G: { ...board.props.G }, ctx: { ...board.props.ctx } };
+  expect(latestBoardProps.G).toEqual({});
+  act(() => {
+    latestBoardProps.moves.A(42);
+  });
+  expect(latestBoardProps.G).toEqual({ arg: 42 });
+  act(() => {
+    latestBoardProps.reset();
+  });
+  expect(latestBoardProps.G).toEqual(initial.G);
+  expect(latestBoardProps.ctx).toEqual(initial.ctx);
 
-  expect(board.props.G).toEqual({});
-  board.props.moves.A(42);
-  expect(board.props.G).toEqual({ arg: 42 });
-  board.props.reset();
-  expect(board.props.G).toEqual(initial.G);
-  expect(board.props.ctx).toEqual(initial.ctx);
+  game.unmount();
 });
 
 test('can receive enhancer', () => {
@@ -224,6 +249,9 @@ test('can receive enhancer', () => {
     enhancer,
   });
 
-  Enzyme.mount(<Board />);
+  const game = renderClassComponent(Board, {});
+
   expect(enhancer).toHaveBeenCalled();
+
+  game.unmount();
 });
