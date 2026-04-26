@@ -50,7 +50,7 @@ const client = Client({
   //     import { Local } from 'boardgame.io/multiplayer'
   //
   // Additionally, you can write your own transport implementation.
-  // See `src/client/client.js` for details.
+  // See `src/client/client.ts` for details.
   multiplayer: false,
 
   // Match to connect to (multiplayer).
@@ -281,7 +281,7 @@ const App = Client({
   //     import { Local } from 'boardgame.io/multiplayer'
   //
   // Additionally, you can write your own transport implementation.
-  // See `src/client/client.js` for details.
+  // See `src/client/client.ts` for details.
   multiplayer: false,
 
   // Set to false to disable the Debug UI.
@@ -295,7 +295,10 @@ const App = Client({
   enhancer: applyMiddleware(your_middleware),
 });
 
-ReactDOM.render(<App />, document.getElementById('app'));
+import { createRoot } from 'react-dom/client';
+
+const root = createRoot(document.getElementById('app'));
+root.render(<App />);
 ```
 
 #### Board Props

@@ -1,5 +1,5 @@
 import React from 'react';
-import ReactDOM from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { Client } from 'boardgame.io/react';
 import { Local } from 'boardgame.io/multiplayer';
 
@@ -102,7 +102,7 @@ function TicTacToeBoard({ G, ctx, moves, isActive, playerID }) {
           ) : (
             <div style={cellStyle(false)}>{G.cells[id]}</div>
           )}
-        </td>
+        </td>,
       );
     }
     tbody.push(<tr key={i}>{cells}</tr>);
@@ -144,4 +144,5 @@ const App = () => (
   </div>
 );
 
-ReactDOM.render(<App />, document.getElementById('app'));
+const root = createRoot(document.getElementById('app'));
+root.render(<App />);

@@ -87,6 +87,8 @@ export class Token extends React.Component {
     };
   }
 
+  _animationFrame = null;
+
   _startDrag = (e) => {
     if (this.props.draggable && this.props.shouldDrag(this.getCoords())) {
       e.preventDefault(); // Required for Safari/iOs.
@@ -134,7 +136,7 @@ export class Token extends React.Component {
       // Whether this is a drop or a click depends if the mouse moved after drag.
       // Android will issue very small drag events, so we need a distance.
       const dist = Math.sqrt(
-        (this.state.x - this.props.x) ** 2 + (this.state.y - this.props.y) ** 2
+        (this.state.x - this.props.x) ** 2 + (this.state.y - this.props.y) ** 2,
       );
       if (dist > 0.2) {
         this.props.onDrop({
@@ -169,32 +171,35 @@ export class Token extends React.Component {
     if (this.state.dragged) {
       this._addOrRemoveDragEventListeners(false);
     }
+
+    this._cancelAnimationFrame();
   }
 
-  /**
-   * If there is a change in props, saves old x/y,
-   * and current time. Starts animation.
-   * @param {Object} nextProps Next props.
-   */
-  // eslint-disable-next-line react/no-deprecated
-  UNSAFE_componentWillReceiveProps(nextProps) {
-    let oldCoord = this.getCoords();
-    let newCoord = this.getCoords(nextProps);
+  componentDidUpdate(prevProps) {
+    const oldCoord = this.getCoords(prevProps);
+    const newCoord = this.getCoords();
 
-    // Debounce.
-    if (oldCoord.x == newCoord.x && oldCoord.y == newCoord.y) {
+    if (
+      oldCoord.x == newCoord.x &&
+      oldCoord.y == newCoord.y &&
+      oldCoord.z == newCoord.z
+    ) {
       return;
     }
 
-    this.setState({
-      ...this.state,
-      originTime: Date.now(),
-      originX: this.state.x,
-      originY: this.state.y,
-      originZ: this.state.z,
-    });
-
-    requestAnimationFrame(this._animate(Date.now()));
+    this.setState(
+      (state) => ({
+        ...state,
+        originTime: Date.now(),
+        originX: state.x,
+        originY: state.y,
+        originZ: state.z,
+      }),
+      () => {
+        this._cancelAnimationFrame();
+        this._animationFrame = requestAnimationFrame(this._animate);
+      },
+    );
   }
 
   /**
@@ -217,43 +222,48 @@ export class Token extends React.Component {
     addOrRemoveEventListener('touchend', this._endDrag, { passive: false });
   }
 
+  _cancelAnimationFrame() {
+    if (this._animationFrame !== null) {
+      cancelAnimationFrame(this._animationFrame);
+      this._animationFrame = null;
+    }
+  }
+
   /**
    * Recursively animates x and y.
    * @param {number} now Unix timestamp when this was called.
    */
-  _animate(now) {
-    return (() => {
-      let elapsed = now - this.state.originTime;
-      let svgCoord = this.getCoords();
-      if (elapsed < this.props.animationDuration && this.props.animate) {
-        const percentage = this._easeInOutCubic(
-          elapsed,
-          0,
-          1,
-          this.props.animationDuration
-        );
+  _animate = (now) => {
+    const elapsed = now - this.state.originTime;
+    const svgCoord = this.getCoords();
 
-        this.setState({
-          ...this.state,
-          x:
-            (svgCoord.x - this.state.originX) * percentage + this.state.originX,
-          y:
-            (svgCoord.y - this.state.originY) * percentage + this.state.originY,
-          z:
-            (svgCoord.z - this.state.originZ) * percentage + this.state.originZ,
-        });
+    if (elapsed < this.props.animationDuration && this.props.animate) {
+      const percentage = this._easeInOutCubic(
+        elapsed,
+        0,
+        1,
+        this.props.animationDuration,
+      );
 
-        requestAnimationFrame(this._animate(Date.now()));
-      } else {
-        this.setState({
-          ...this.state,
-          x: svgCoord.x,
-          y: svgCoord.y,
-          z: svgCoord.z,
-        });
-      }
-    }).bind(this);
-  }
+      this.setState({
+        ...this.state,
+        x: (svgCoord.x - this.state.originX) * percentage + this.state.originX,
+        y: (svgCoord.y - this.state.originY) * percentage + this.state.originY,
+        z: (svgCoord.z - this.state.originZ) * percentage + this.state.originZ,
+      });
+
+      this._animationFrame = requestAnimationFrame(this._animate);
+      return;
+    }
+
+    this._animationFrame = null;
+    this.setState({
+      ...this.state,
+      x: svgCoord.x,
+      y: svgCoord.y,
+      z: svgCoord.z,
+    });
+  };
 
   /**
    * Gets SVG x/y/z coordinates.

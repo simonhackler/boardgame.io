@@ -18,8 +18,8 @@ npm install node-persist
 Then modify your server spec to indicate that you want to connect to a flatfile database:
 
 ```js
-const { Server, FlatFile } = require('boardgame.io/server');
-const { TicTacToe } = require('./game');
+import { FlatFile, Server } from 'boardgame.io/server';
+import { TicTacToe } from './game';
 
 const server = Server({
   games: [TicTacToe],

@@ -66,7 +66,7 @@ An object that contains:
 #### Basic
 
 ```js
-const { Server, Origins } = require('boardgame.io/server');
+import { Origins, Server } from 'boardgame.io/server';
 
 const server = Server({
   // Provide the definitions for your game(s).
@@ -116,8 +116,8 @@ boardgame.io `port`.
 #### With HTTPS
 
 ```js
-const { Server } = require('boardgame.io/server');
-const fs = require('fs');
+import fs from 'node:fs';
+import { Server } from 'boardgame.io/server';
 
 const server = Server({
   games: [game1, game2, ...],
@@ -150,7 +150,7 @@ The `authenticateCredentials` method passed to the `Server` also expects a simil
 
 
 ```js
-const { Server } = require('boardgame.io/server');
+import { Server } from 'boardgame.io/server';
 
 const generateCredentials = async ctx => {
   const authHeader = ctx.request.headers['authorization'];

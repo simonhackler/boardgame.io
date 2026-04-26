@@ -1,9 +1,9 @@
 import React from 'react';
-import ReactDOM from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { Client } from 'boardgame.io/react';
 import { Debug } from 'boardgame.io/debug';
 
-var TicTacToe = {
+const TicTacToe = {
   setup: () => ({ cells: Array(9).fill(null) }),
 
   moves: {
@@ -13,5 +13,7 @@ var TicTacToe = {
   },
 };
 
-var App = Client({ game: TicTacToe, debug: { impl: Debug } });
-ReactDOM.render(<App />, document.getElementById('app'));
+const App = Client({ game: TicTacToe, debug: { impl: Debug } });
+
+const root = createRoot(document.getElementById('app'));
+root.render(<App />);

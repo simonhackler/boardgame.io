@@ -218,8 +218,8 @@ page to connect.
 
 ```js
 // src/server.js
-const { Server, Origins } = require('boardgame.io/server');
-const { TicTacToe } = require('./Game');
+import { Origins, Server } from 'boardgame.io/server';
+import { TicTacToe } from './Game';
 
 const server = Server({
   games: [TicTacToe],
@@ -232,20 +232,13 @@ server.run(8000);
 ?> See [the Server reference page](api/Server.md) for more detail on
    the various configuration options.
 
-Because `Game.js` is an ES module, we will use [esm](https://github.com/standard-things/esm)
-which enables us to use `import` statements in a Node environment:
-
-```
-npm install esm
-```
-
-We can then add a new script to our `package.json` to simplify
-running the server:
+If your package is configured as an ES module, you can add a script to your
+`package.json` to simplify running the server:
 
 ```json
 {
   "scripts": {
-    "serve": "node -r esm src/server.js"
+    "serve": "node src/server.js"
   }
 }
 ```
