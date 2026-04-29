@@ -1,7 +1,5 @@
 <script>
-  export let shortcut;
-  export let name;
-  export let fn;
+  let { shortcut, name, fn } = $props();
 
   import Hotkey from './Hotkey.svelte';
   import InteractiveFunction from './InteractiveFunction.svelte';
@@ -10,10 +8,8 @@
 
   const {disableHotkeys} = getContext('hotkeys');
 
-  let error = '';
-  let focus = false;
-  let enterArg = false;
-  let active = false;
+  let error = $state('');
+  let active = $state(false);
 
   function Activate() {
     disableHotkeys.set(true);
@@ -26,15 +22,15 @@
     active = false;
   }
 
-  function Submit(e) {
+  function Submit(args) {
     error = '';
     Deactivate();
-    fn.apply(this, e.detail);
+    fn.apply(this, args);
   }
 
-  function Error(e) {
-    error = e.detail;
-    logger.error(e.detail);
+  function Error(message) {
+    error = message;
+    logger.error(message);
   }
 </script>
 
@@ -59,8 +55,8 @@
       {Deactivate}
       {name}
       {active}
-      on:submit={Submit}
-      on:error={Error} />
+      onsubmit={Submit}
+      onerror={Error} />
   </div>
   {#if error}
     <span class="move-error">{error}</span>

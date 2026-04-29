@@ -8,6 +8,7 @@
 
 import type { Dispatch, StoreEnhancer } from 'redux';
 import { createStore, compose, applyMiddleware } from 'redux';
+import type { Component } from 'svelte';
 import * as Actions from '../core/action-types';
 import * as ActionCreators from '../core/action-creators';
 import { ProcessGameConfig } from '../core/game';
@@ -47,10 +48,14 @@ type Action =
 
 export interface DebugOpt {
   target?: HTMLElement;
-  impl?: DebugComponentConstructor;
+  impl?: DebugComponent;
   collapseOnLoad?: boolean;
   hideToggleButton?: boolean;
 }
+
+export type DebugComponent =
+  | Component<{ clientManager: unknown }>
+  | DebugComponentConstructor;
 
 export interface DebugComponentConstructor {
   new (options: {
@@ -83,7 +88,7 @@ function createNonSecureID(length: number): string {
 function assumedPlayerID(
   playerID: PlayerID | null | undefined,
   store: Store,
-  multiplayer?: unknown
+  multiplayer?: unknown,
 ): PlayerID {
   // In singleplayer mode, if the client does not have a playerID
   // associated with it, we attach the currentPlayer as playerID.
@@ -106,7 +111,7 @@ function createDispatchers(
   store: Store,
   playerID: PlayerID,
   credentials: string,
-  multiplayer?: unknown
+  multiplayer?: unknown,
 ) {
   const dispatchers: Record<string, (...args: any[]) => void> = {};
   for (const name of innerActionNames) {
@@ -115,7 +120,7 @@ function createDispatchers(
         name,
         args,
         assumedPlayerID(playerID, store, multiplayer),
-        credentials
+        credentials,
       );
       store.dispatch(action);
     };
@@ -132,7 +137,7 @@ export const createPluginDispatchers = createDispatchers.bind(null, 'plugin');
 
 export interface ClientOpts<
   G extends any = any,
-  PluginAPIs extends Record<string, unknown> = Record<string, unknown>
+  PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
 > {
   game: Game<G, PluginAPIs>;
   debug?: DebugOpt | boolean;
@@ -157,7 +162,7 @@ export type ClientState<G extends any = any> =
  */
 export class _ClientImpl<
   G extends any = any,
-  PluginAPIs extends Record<string, unknown> = Record<string, unknown>
+  PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
 > {
   private gameStateOverride?: any;
   private initialState: State<G>;
@@ -230,14 +235,14 @@ export class _ClientImpl<
     this.undo = () => {
       const undo = ActionCreators.undo(
         assumedPlayerID(this.playerID, this.store, this.multiplayer),
-        this.credentials
+        this.credentials,
       );
       this.store.dispatch(undo);
     };
     this.redo = () => {
       const redo = ActionCreators.redo(
         assumedPlayerID(this.playerID, this.store, this.multiplayer),
-        this.credentials
+        this.credentials,
       );
       this.store.dispatch(redo);
     };
@@ -334,7 +339,7 @@ export class _ClientImpl<
       TransientHandlingMiddleware,
       SubscriptionMiddleware,
       TransportMiddleware,
-      LogMiddleware
+      LogMiddleware,
     );
 
     const composedEnhancer =
@@ -409,7 +414,7 @@ export class _ClientImpl<
           prevStateID,
           stateID,
           patch,
-          deltalog
+          deltalog,
         );
         this.store.dispatch(action);
         // Emit sync if patch apply failed.
@@ -490,7 +495,7 @@ export class _ClientImpl<
     const isPlayerActive = this.game.flow.isPlayerActive(
       state.G,
       state.ctx,
-      this.playerID
+      this.playerID,
     );
 
     if (this.multiplayer && !isPlayerActive) {
@@ -542,7 +547,7 @@ export class _ClientImpl<
       this.store,
       this.playerID,
       this.credentials,
-      this.multiplayer
+      this.multiplayer,
     );
 
     this.events = createEventDispatchers(
@@ -550,7 +555,7 @@ export class _ClientImpl<
       this.store,
       this.playerID,
       this.credentials,
-      this.multiplayer
+      this.multiplayer,
     );
 
     this.plugins = createPluginDispatchers(
@@ -558,7 +563,7 @@ export class _ClientImpl<
       this.store,
       this.playerID,
       this.credentials,
-      this.multiplayer
+      this.multiplayer,
     );
   }
 
@@ -602,7 +607,7 @@ export class _ClientImpl<
  */
 export function Client<
   G extends any = any,
-  PluginAPIs extends Record<string, unknown> = Record<string, unknown>
+  PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
 >(opts: ClientOpts<G, PluginAPIs>) {
   return new _ClientImpl<G, PluginAPIs>(opts);
 }

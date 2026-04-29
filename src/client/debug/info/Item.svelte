@@ -1,6 +1,5 @@
 <script>
-  export let name;
-  export let value;
+  let { name, value } = $props();
 </script>
 
 <style>

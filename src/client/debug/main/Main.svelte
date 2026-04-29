@@ -1,11 +1,13 @@
 <script>
-  export let client;
-  export let clientManager;
-  export let debuggableClients = [];
-  export let ToggleVisibility;
+  let {
+    client,
+    clientManager,
+    debuggableClients = [],
+    ToggleVisibility,
+  } = $props();
 
   import { onDestroy } from 'svelte';
-  import JSONTree from 'svelte-json-tree-auto/src/Root.svelte';
+  import JSONTree from '../json/JSONTree.svelte';
   import ClientSwitcher from './ClientSwitcher.svelte';
   import Move from './Move.svelte';
   import Controls from './Controls.svelte';
@@ -22,14 +24,14 @@
     return r;
   }
 
-  let activeClient = null;
+  let activeClient = $state(null);
   let unsubscribe = () => {};
-  let playerID = client.playerID;
-  let moves = client.moves;
-  let events = client.events;
-  let ctx = {};
-  let G = {};
-  let shortcuts = AssignShortcuts(moves, 'mlia');
+  let playerID = $state(null);
+  let moves = $state({});
+  let events = $state({});
+  let ctx = $state({});
+  let G = $state({});
+  let shortcuts = $state({});
 
   function syncClientState(nextClient) {
     ({ playerID, moves, events } = nextClient);
@@ -51,9 +53,11 @@
     });
   }
 
-  $: if (client && client !== activeClient) {
-    subscribeToClient(client);
-  }
+  $effect(() => {
+    if (client && client !== activeClient) {
+      subscribeToClient(client);
+    }
+  });
 
   onDestroy(() => {
     unsubscribe();
@@ -95,7 +99,7 @@
 <section>
   <h3>Players</h3>
   <PlayerInfo
-    on:change={(e) => clientManager.switchPlayerID(e.detail.playerID)}
+    onchange={({ playerID }) => clientManager.switchPlayerID(playerID)}
     ctx={ctx}
     playerID={playerID}
   />
@@ -104,7 +108,7 @@
 <section>
   <h3>Moves</h3>
   <ul>
-    {#each Object.entries(moves) as [name, fn]}
+    {#each Object.entries(moves) as [name, fn] (name)}
     <li>
       <Move shortcut={shortcuts[name]} {fn} {name} />
     </li>
@@ -144,4 +148,4 @@
   <JSONTree value={SanitizeCtx(ctx)} />
 </section>
 
-<ClientSwitcher {clientManager} {client} {debuggableClients} />
+<ClientSwitcher {clientManager} {client} {playerID} {debuggableClients} />

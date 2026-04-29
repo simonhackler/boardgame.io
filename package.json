@@ -186,7 +186,6 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "supertest": "^7.2.2",
-    "svelte-icons": "^2.1.0",
     "tsx": "^4.20.6",
     "typescript": "^5.8.3",
     "vite": "^7.1.12"
@@ -204,12 +203,10 @@
     "prop-types": "^15.8.1",
     "redux": "^5.0.1",
     "rfc6902": "^5.2.0",
-    "setimmediate": "^1.0.5",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
     "svelte": "^5.55.5",
-    "svelte-json-tree-auto": "^0.1.0",
-    "ts-toolbelt": "^9.6.0"
+    "svelte-json-tree-auto": "^0.1.0"
   },
   "overrides": {
     "@tootallnate/once": "^3.0.1",
@@ -290,7 +287,7 @@
       "^.+\\.svelte$": "<rootDir>/jest-transform-svelte.js"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!(boardgame.io|flatted|svelte|svelte-icons|@testing-library/svelte|@testing-library/svelte-core|nanoid|p-queue|eventemitter3|p-timeout|esm-env)/)"
+      "node_modules/(?!(boardgame.io|flatted|svelte|@testing-library/svelte|@testing-library/svelte-core|nanoid|p-queue|eventemitter3|p-timeout|esm-env)/)"
     ],
     "testPathIgnorePatterns": [
       "examples/",

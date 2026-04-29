@@ -1,17 +1,11 @@
 <script>
-  export let clientManager;
-  let client;
-  let debugOpt;
-  let debuggableClients = [];
-  let showToggleButton = true;
-  let visible = true;
-  let visibleClient = null;
+  let { clientManager } = $props();
 
   import { writable } from 'svelte/store';
   import { setContext } from 'svelte';
   import { crossfade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import Chevron from 'svelte-icons/fa/FaChevronRight.svelte';
+  import ChevronRight from './icons/ChevronRight.svelte';
   import Menu from './Menu.svelte';
   import Main from './main/Main.svelte';
   import Info from './info/Info.svelte';
@@ -33,11 +27,32 @@
   setContext('hotkeys', { disableHotkeys });
   setContext('secondaryPane', { secondaryPane });
 
-  let paneDiv;
-  let pane = 'main';
-  function MenuChange(e) {
-    pane = e.detail;
-    paneDiv.focus();
+  let client = $derived($clientManager.client);
+  let debuggableClients = $derived($clientManager.debuggableClients ?? []);
+  function GetDebugOpt(nextClient) {
+    return nextClient?.debugOpt && nextClient.debugOpt !== true
+      ? nextClient.debugOpt
+      : null;
+  }
+
+  function InitialVisible() {
+    const initialDebugOpt = GetDebugOpt($clientManager.client);
+    return !initialDebugOpt || !initialDebugOpt.collapseOnLoad;
+  }
+
+  let visible = $state(InitialVisible());
+  let visibleClient = $state($clientManager.client ?? null);
+  let debugOpt = $derived(GetDebugOpt(client));
+  let showToggleButton = $derived(!debugOpt || !debugOpt.hideToggleButton);
+  let secondaryPaneState = $derived($secondaryPane);
+  let SecondaryPane = $derived(secondaryPaneState?.component);
+
+  let paneDiv = $state();
+  let pane = $state('main');
+  let Pane = $derived(panes[pane].component);
+  function MenuChange(nextPane) {
+    pane = nextPane;
+    paneDiv?.focus();
   }
 
   // Toggle debugger visibilty
@@ -45,13 +60,12 @@
     visible = !visible;
   }
 
-  $: ({ client, debuggableClients = [] } = $clientManager);
-  $: debugOpt = client?.debugOpt && client.debugOpt !== true ? client.debugOpt : null;
-  $: showToggleButton = !debugOpt || !debugOpt.hideToggleButton;
-  $: if (client && client !== visibleClient) {
-    visibleClient = client;
-    visible = !debugOpt || !debugOpt.collapseOnLoad;
-  }
+  $effect(() => {
+    if (client && client !== visibleClient) {
+      visibleClient = client;
+      visible = !debugOpt || !debugOpt.collapseOnLoad;
+    }
+  });
 
   function Keypress(e) {
     if (e.key == '.') {
@@ -190,31 +204,31 @@
   }
 </style>
 
-<svelte:window on:keypress={Keypress} />
+<svelte:window onkeypress={Keypress} />
 
 <section aria-label="boardgame.io Debug Panel" class="debug-panel">
   {#if !visible}
     {#if showToggleButton}
       {#if transitionsDisabled}
         <button
-          on:click={ToggleVisibility}
+          onclick={ToggleVisibility}
           class="visibility-toggle opener"
           title="Show Debug Panel"
         >
           <span class="icon" aria-hidden="true">
-            <Chevron />
+            <ChevronRight />
           </span>
         </button>
       {:else}
         <button
-          on:click={ToggleVisibility}
+          onclick={ToggleVisibility}
           class="visibility-toggle opener"
           title="Show Debug Panel"
           in:receive={{ key: 'toggle' }}
           out:send={{ key: 'toggle' }}
         >
           <span class="icon" aria-hidden="true">
-            <Chevron />
+            <ChevronRight />
           </span>
         </button>
       {/if}
@@ -224,16 +238,16 @@
       <div class="panel">
         {#if showToggleButton}
           <button
-            on:click={ToggleVisibility}
+            onclick={ToggleVisibility}
             class="visibility-toggle closer"
             title="Hide Debug Panel"
           >
             <span class="icon" aria-hidden="true">
-              <Chevron />
+              <ChevronRight />
             </span>
           </button>
         {/if}
-        <Menu on:change={MenuChange} {panes} {pane} />
+        <Menu onchange={MenuChange} {panes} {pane} />
         <div
           bind:this={paneDiv}
           class="pane"
@@ -241,20 +255,16 @@
           aria-label={pane}
           tabindex="-1"
         >
-          <svelte:component
-            this={panes[pane].component}
+          <Pane
             {client}
             {clientManager}
             {debuggableClients}
             {ToggleVisibility}
           />
         </div>
-        {#if $secondaryPane}
+        {#if secondaryPaneState}
           <div class="secondary-pane">
-            <svelte:component
-              this={$secondaryPane.component}
-              metadata={$secondaryPane.metadata}
-            />
+            <SecondaryPane metadata={secondaryPaneState.metadata} />
           </div>
         {/if}
       </div>
@@ -262,18 +272,18 @@
       <div transition:fly={{ x: 400, ...transitionOpts }} class="panel">
         {#if showToggleButton}
           <button
-            on:click={ToggleVisibility}
+            onclick={ToggleVisibility}
             class="visibility-toggle closer"
             title="Hide Debug Panel"
             in:receive={{ key: 'toggle' }}
             out:send={{ key: 'toggle' }}
           >
             <span class="icon" aria-hidden="true">
-              <Chevron />
+              <ChevronRight />
             </span>
           </button>
         {/if}
-        <Menu on:change={MenuChange} {panes} {pane} />
+        <Menu onchange={MenuChange} {panes} {pane} />
         <div
           bind:this={paneDiv}
           class="pane"
@@ -281,20 +291,16 @@
           aria-label={pane}
           tabindex="-1"
         >
-          <svelte:component
-            this={panes[pane].component}
+          <Pane
             {client}
             {clientManager}
             {debuggableClients}
             {ToggleVisibility}
           />
         </div>
-        {#if $secondaryPane}
+        {#if secondaryPaneState}
           <div class="secondary-pane">
-            <svelte:component
-              this={$secondaryPane.component}
-              metadata={$secondaryPane.metadata}
-            />
+            <SecondaryPane metadata={secondaryPaneState.metadata} />
           </div>
         {/if}
       </div>

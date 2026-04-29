@@ -1,18 +1,16 @@
 <script>
-  export let metadata;
+  let { metadata } = $props();
 
-  import Arrow from 'svelte-icons/fa/FaArrowAltCircleDown.svelte'
+  import ArrowDownCircle from '../icons/ArrowDownCircle.svelte';
 
-  let nodes = [];
-  let prevNodes = [];
-  let preview = null;
+  let nodes = $state([]);
+  let preview = $state(null);
 
   import Table from './Table.svelte';
 
-  $: {
-    prevNodes = [];
+  $effect(() => {
     nodes = [{ node: metadata }];
-  }
+  });
 
   function SelectNode({ node, selectedIndex }, i) {
     preview = null;
@@ -49,17 +47,17 @@
   {#each nodes as { node, selectedIndex }, i}
     {#if i !== 0}
     <div class="icon">
-      <Arrow/>
+      <ArrowDownCircle />
     </div>
     {/if}
 
     <section>
       {#if i === nodes.length - 1}
-        <Table on:select={e => SelectNode(e.detail, i)}
-               on:preview={e => PreviewNode(e.detail, i)}
+        <Table onselect={detail => SelectNode(detail, i)}
+               onpreview={detail => PreviewNode(detail, i)}
                root={node}/>
       {:else}
-        <Table on:select={e => SelectNode(e.detail, i)}
+        <Table onselect={detail => SelectNode(detail, i)}
           root={node}
           selectedIndex={selectedIndex}/>
       {/if}
@@ -68,7 +66,7 @@
 
   {#if preview}
     <div class="icon">
-      <Arrow/>
+      <ArrowDownCircle />
     </div>
 
     <section class="preview">

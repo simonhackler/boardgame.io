@@ -8,6 +8,7 @@
  */
 
 import request from 'supertest';
+import { createServer } from 'http';
 
 import { Server, createServerRunConfig, getPortFromServer } from '.';
 import type { KoaServer } from '.';
@@ -19,6 +20,36 @@ const game: Game = { seed: 0 };
 const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 beforeEach(warn.mockReset);
 afterAll(warn.mockRestore);
+
+async function getOccupiedPort() {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, resolve);
+  });
+
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Could not determine occupied port');
+  }
+
+  return { port: address.port, server };
+}
+
+async function getAvailablePort() {
+  const { port, server } = await getOccupiedPort();
+  await closeServer(server);
+  return port;
+}
+
+async function closeServer(server: KoaServer) {
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+}
 
 jest.mock('../core/logger', () => ({
   info: () => {},
@@ -74,7 +105,7 @@ describe('new', () => {
   test('logs a warning if origins not set', () => {
     Server({ games: [{}] });
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('Server `origins` option is not set.')
+      expect.stringContaining('Server `origins` option is not set.'),
     );
   });
 
@@ -153,6 +184,52 @@ describe('run', () => {
     expect(usedMiddleware).toHaveBeenCalled();
     expect(unusedMiddleware).not.toHaveBeenCalled();
   });
+
+  test('rejects if the app server port is in use', async () => {
+    const occupied = await getOccupiedPort();
+    server = Server({ games: [game] });
+
+    try {
+      await server.run(occupied.port).then(
+        (servers) => {
+          runningServer = servers;
+          throw new Error('Expected server.run to reject');
+        },
+        (error) => {
+          expect(error).toMatchObject({ code: 'EADDRINUSE' });
+        },
+      );
+    } finally {
+      await closeServer(occupied.server);
+    }
+  });
+
+  test('closes separate API server if app server fails to start', async () => {
+    const occupied = await getOccupiedPort();
+    const apiPort = await getAvailablePort();
+    server = Server({ games: [game] });
+
+    try {
+      await server.run({ port: occupied.port, lobbyConfig: { apiPort } }).then(
+        (servers) => {
+          runningServer = servers;
+          throw new Error('Expected server.run to reject');
+        },
+        (error) => {
+          expect(error).toMatchObject({ code: 'EADDRINUSE' });
+        },
+      );
+
+      const reboundApiServer = createServer();
+      await new Promise<void>((resolve, reject) => {
+        reboundApiServer.once('error', reject);
+        reboundApiServer.listen(apiPort, resolve);
+      });
+      await closeServer(reboundApiServer);
+    } finally {
+      await closeServer(occupied.server);
+    }
+  });
 });
 
 describe('kill', () => {
@@ -206,14 +283,14 @@ describe('createServerRunConfig', () => {
       callback: undefined,
     });
     expect(
-      createServerRunConfig({ port: 1234, callback: mockCallback })
+      createServerRunConfig({ port: 1234, callback: mockCallback }),
     ).toEqual({
       port: 1234,
       callback: mockCallback,
     });
 
     expect(
-      createServerRunConfig({ port: 1234, lobbyConfig: { apiPort: 5467 } })
+      createServerRunConfig({ port: 1234, lobbyConfig: { apiPort: 5467 } }),
     ).toEqual({
       port: 1234,
       callback: undefined,
@@ -227,7 +304,7 @@ describe('createServerRunConfig', () => {
           apiPort: 5467,
           apiCallback: mockApiCallback,
         },
-      })
+      }),
     ).toEqual({
       port: 1234,
       callback: mockCallback,
@@ -244,7 +321,7 @@ describe('getPortFromServer', () => {
     expect(
       getPortFromServer({
         address: () => null,
-      } as KoaServer)
+      } as KoaServer),
     ).toBeNull();
   });
 
@@ -252,7 +329,7 @@ describe('getPortFromServer', () => {
     expect(
       getPortFromServer({
         address: () => '8000',
-      } as KoaServer)
+      } as KoaServer),
     ).toBe('8000');
   });
 
@@ -260,7 +337,7 @@ describe('getPortFromServer', () => {
     expect(
       getPortFromServer({
         address: () => ({ port: '8000' }),
-      } as unknown as KoaServer)
+      } as unknown as KoaServer),
     ).toBe('8000');
   });
 });

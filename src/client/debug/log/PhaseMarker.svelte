@@ -1,8 +1,7 @@
 <script>
-  export let phase;
-  export let numEvents;
+  let { phase, numEvents } = $props();
 
-  const style = `grid-row: span ${numEvents}`;
+  const style = $derived(`grid-row: span ${numEvents}`);
 </script>
 
 <style>

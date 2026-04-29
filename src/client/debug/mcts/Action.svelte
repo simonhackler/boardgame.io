@@ -1,13 +1,11 @@
 <script>
-  export let action;
+  let { action } = $props();
 
-  let text;
-
-  $: {
+  let text = $derived.by(() => {
     const { type, args } = action.payload;
     const argsFormatted = (args || []).join(',');
-    text = `${type}(${argsFormatted})`;
-  }
+    return `${type}(${argsFormatted})`;
+  });
 </script>
 
 <style>

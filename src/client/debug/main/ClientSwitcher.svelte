@@ -1,11 +1,16 @@
 <script>
-export let clientManager;
-export let client;
-export let debuggableClients = [];
+let {
+  clientManager,
+  client,
+  playerID,
+  debuggableClients = [],
+} = $props();
 
-let selected = 0;
+let selected = $state(0);
 
-$: selected = Math.max(debuggableClients.indexOf(client), 0);
+$effect(() => {
+  selected = Math.max(debuggableClients.indexOf(client), 0);
+});
 
 const selectId = 'bgio-debug-select-client';
 const handleSelection = (e) => {
@@ -17,6 +22,10 @@ const handleSelection = (e) => {
   const select = document.getElementById(selectId);
   if (select) select.focus();
 };
+
+function displayPlayerID(clientOption) {
+  return clientOption === client ? playerID : clientOption.playerID;
+}
 </script>
 
 <style>
@@ -46,12 +55,11 @@ const handleSelection = (e) => {
   <section class="switcher">
     <label>
       Client
-      <!-- svelte-ignore a11y-no-onchange -->
-      <select id={selectId} on:change={handleSelection} bind:value={selected}>
+      <select id={selectId} onchange={handleSelection} bind:value={selected}>
         {#each debuggableClients as clientOption, index}
           <option value={index}>
             {index} —
-            playerID: {JSON.stringify(clientOption.playerID)},
+            playerID: {JSON.stringify(displayPlayerID(clientOption))},
             matchID: {JSON.stringify(clientOption.matchID)}
             ({clientOption.game.name})
           </option>

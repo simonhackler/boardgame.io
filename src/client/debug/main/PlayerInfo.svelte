@@ -1,15 +1,11 @@
 <script>
-  export let ctx;
-  export let playerID;
+  let { ctx, playerID, onchange } = $props();
 
-  import { createEventDispatcher } from 'svelte';
-
-  const dispatch = createEventDispatcher();
   function OnClick(player) {
     if (player == playerID) {
-      dispatch("change", { playerID: null });
+      onchange?.({ playerID: null });
     } else {
-      dispatch("change", { playerID: player });
+      onchange?.({ playerID: player });
     }
   }
 
@@ -22,8 +18,9 @@
     return label;
   }
 
-  let players;
-  $: players = ctx ? [...Array(ctx.numPlayers).keys()].map(i => i.toString()) : [];
+  let players = $derived(
+    ctx ? [...Array(ctx.numPlayers).keys()].map(i => i.toString()) : []
+  );
 </script>
 
 <style>
@@ -61,7 +58,7 @@
       class="player"
       class:current={player == ctx.currentPlayer}
       class:active={player == playerID}
-      on:click={() => OnClick(player)}
+      onclick={() => OnClick(player)}
       aria-label={playerLabel(player)}
     >
       {player}

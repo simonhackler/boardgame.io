@@ -1,22 +1,28 @@
 <script>
-  export let playerID;
+  let { playerID } = $props();
 
   import { Client } from 'boardgame.io/client';
   import { Local } from 'boardgame.io/multiplayer';
   import Game from './game';
 
-  const client = Client({
-    game: Game,
-    matchID: 'default',
-    playerID,
-    debug: false,
-    numPlayers: 3,
-    multiplayer: Local(),
-  });
+  function createClient() {
+    return Client({
+      game: Game,
+      matchID: 'default',
+      playerID,
+      debug: false,
+      numPlayers: 3,
+      multiplayer: Local(),
+    });
+  }
+
+  const client = createClient();
 
   client.start();
 
-  $: discard = $client.ctx.activePlayers && $client.ctx.activePlayers[playerID] == 'discard';
+  let discard = $derived(
+    $client.ctx.activePlayers && $client.ctx.activePlayers[playerID] == 'discard'
+  );
 </script>
 
 <style>
@@ -52,13 +58,13 @@
   {#if $client.isActive}
     <li>
     {#if discard}
-      <button on:click={() => client.moves.discard()}>Discard</button>
+      <button onclick={() => client.moves.discard()}>Discard</button>
     {:else}
-      <button on:click={() => client.moves.militia()}>Play Card</button>
+      <button onclick={() => client.moves.militia()}>Play Card</button>
     {/if}
     </li>
   <li>
-    <button on:click={() => client.events.endTurn()}>End Turn</button>
+    <button onclick={() => client.events.endTurn()}>End Turn</button>
   </li>
   {/if}
 </div>

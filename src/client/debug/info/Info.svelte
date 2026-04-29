@@ -1,7 +1,5 @@
 <script>
-  export let client;
-  export let clientManager;
-  export let ToggleVisibility;
+  let { client } = $props();
 
   import Item from './Item.svelte';
 </script>

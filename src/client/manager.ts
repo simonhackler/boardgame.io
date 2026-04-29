@@ -1,4 +1,8 @@
-import type { DebugComponentConstructor, _ClientImpl } from './client';
+import type {
+  DebugComponent,
+  DebugComponentConstructor,
+  _ClientImpl,
+} from './client';
 
 type SubscriptionState = {
   client: _ClientImpl;
@@ -6,12 +10,21 @@ type SubscriptionState = {
 };
 type SubscribeCallback = (arg: SubscriptionState) => void;
 type UnsubscribeCallback = () => void;
+type DebugComponentInstance =
+  | { kind: 'svelte5'; unmount: () => void }
+  | { kind: 'legacy'; component: { $destroy(): void } };
+
+function isLegacyDebugComponent(
+  component: DebugComponent,
+): component is DebugComponentConstructor {
+  return '$destroy' in component.prototype;
+}
 
 /**
  * Class to manage boardgame.io clients and limit debug panel rendering.
  */
 export class ClientManager {
-  private debugPanel: { $destroy(): void } | null;
+  private debugPanel: DebugComponentInstance | null;
   private currentClient: _ClientImpl | null;
   private pendingClient: _ClientImpl | null;
   private clients: Map<_ClientImpl, _ClientImpl>;
@@ -131,7 +144,7 @@ export class ClientManager {
    */
   private getDebuggableClients(): _ClientImpl[] {
     return [...this.clients.values()].filter(
-      (client) => client.debugOpt !== false
+      (client) => client.debugOpt !== false,
     );
   }
 
@@ -165,12 +178,12 @@ export class ClientManager {
     this.pendingClient = client;
 
     try {
-      let DebugImpl: DebugComponentConstructor | undefined;
+      let DebugImpl: DebugComponent | undefined;
       let target: Element | Document | ShadowRoot | null = document.body;
 
       if (process.env.NODE_ENV !== 'production') {
         const module = await import('./debug/Debug.svelte');
-        DebugImpl = module.default as unknown as DebugComponentConstructor;
+        DebugImpl = module.default as unknown as DebugComponent;
       }
 
       if (client.debugOpt && client.debugOpt !== true) {
@@ -191,10 +204,23 @@ export class ClientManager {
       }
 
       this.currentClient = client;
-      this.debugPanel = new DebugImpl({
-        target,
-        props: { clientManager: this },
-      });
+      const props = { clientManager: this };
+      if (isLegacyDebugComponent(DebugImpl)) {
+        this.debugPanel = {
+          kind: 'legacy',
+          component: new DebugImpl({
+            target,
+            props,
+          }),
+        };
+      } else {
+        const { mount, unmount } = await import('svelte');
+        const component = mount(DebugImpl, { target, props });
+        this.debugPanel = {
+          kind: 'svelte5',
+          unmount: () => void unmount(component),
+        };
+      }
     } finally {
       if (this.pendingClient === client) {
         this.pendingClient = null;
@@ -206,7 +232,11 @@ export class ClientManager {
    * Unmount the debug panel.
    */
   private unmountDebug(): void {
-    this.debugPanel?.$destroy();
+    if (this.debugPanel?.kind === 'legacy') {
+      this.debugPanel.component.$destroy();
+    } else if (this.debugPanel) {
+      this.debugPanel.unmount();
+    }
     this.debugPanel = null;
     this.currentClient = null;
   }

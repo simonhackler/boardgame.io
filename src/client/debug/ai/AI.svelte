@@ -1,7 +1,5 @@
 <script>
-  export let client;
-  export let clientManager;
-  export let ToggleVisibility;
+  let { client } = $props();
 
   import { MAKE_MOVE } from '../../../core/action-types';
   import Hotkey from '../main/Hotkey.svelte';
@@ -19,10 +17,10 @@
     'Random': RandomBot,
   };
 
-  let debug = false;
-  let progress = null;
-  let iterationCounter = 0;
-  let metadata = null;
+  let debug = $state(false);
+  let progress = $state(null);
+  let iterationCounter = $state(0);
+  let metadata = $state(null);
   const iterationCallback = ({ iterationCounter: c, numIterations, metadata: m }) => {
     iterationCounter = c;
     progress = c / numIterations;
@@ -41,27 +39,30 @@
     }
   }
 
-  let bot;
-  if (client.game.ai) {
-    bot = new MCTSBot({
+  let bot = $state(null);
+
+  function CreateBot(BotConstructor) {
+    const nextBot = new BotConstructor({
       game: client.game,
       enumerate: client.game.ai.enumerate,
       iterationCallback,
     });
-    bot.setOpt('async', true);
+    nextBot.setOpt('async', true);
+    return nextBot;
   }
 
-  let selectedBot;
-  let botAction;
-  let botActionArgs;
+  $effect(() => {
+    if (client.game.ai && !bot) {
+      bot = CreateBot(MCTSBot);
+    }
+  });
+
+  let selectedBot = $state('MCTS');
+  let botAction = $state();
+  let botActionArgs = $state();
   function ChangeBot() {
     const botConstructor = bots[selectedBot];
-    bot = new botConstructor({
-      game: client.game,
-      enumerate: client.game.ai.enumerate,
-      iterationCallback,
-    });
-    bot.setOpt('async', true);
+    bot = CreateBot(botConstructor);
     botAction = null;
     metadata = null;
     secondaryPane.set(null);
@@ -144,7 +145,7 @@
   }
 </style>
 
-<svelte:window on:keydown={OnKeyDown}/>
+<svelte:window onkeydown={OnKeyDown}/>
 
 <section>
   {#if client.game.ai && !client.multiplayer}
@@ -165,18 +166,18 @@
 
     <section>
       <h3>Bot</h3>
-      <select bind:value={selectedBot} on:change={ChangeBot}>
-        {#each Object.keys(bots) as bot}
+      <select bind:value={selectedBot} onchange={ChangeBot}>
+        {#each Object.keys(bots) as bot (bot)}
           <option value={bot}>{bot}</option>
         {/each}
       </select>
     </section>
 
-    {#if Object.keys(bot.opts()).length}
+    {#if bot && Object.keys(bot.opts()).length}
       <section>
         <h3>Options</h3>
         <label for="ai-option-debug">debug</label>
-        <input id="ai-option-debug" type=checkbox bind:checked={debug} on:change={OnDebug}>
+        <input id="ai-option-debug" type=checkbox bind:checked={debug} onchange={OnDebug}>
         <Options bot={bot}/>
       </section>
     {/if}

@@ -17,10 +17,8 @@ const process =
       filename,
       css: 'external',
       accessors: true,
-      compatibility: {
-        componentApi: 4,
-      },
       dev: false,
+      runes: true,
       ...compilerOptions,
     });
 

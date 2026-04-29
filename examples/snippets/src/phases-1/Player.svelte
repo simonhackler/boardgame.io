@@ -1,29 +1,27 @@
 <script>
-  export let playerID = null;
+  let { playerID = null } = $props();
 
   import { Client } from 'boardgame.io/client';
   import { Local } from 'boardgame.io/multiplayer';
   import Game from './game';
 
-  const client = Client({
-    game: Game,
-    matchID: 'default',
-    playerID,
-    debug: false,
-    numPlayers: 3,
-    multiplayer: Local(),
-  });
+  function createClient() {
+    return Client({
+      game: Game,
+      matchID: 'default',
+      playerID,
+      debug: false,
+      numPlayers: 3,
+      multiplayer: Local(),
+    });
+  }
+
+  const client = createClient();
 
   client.start();
 </script>
 
 <style>
-  .phase {
-    font-size: 1.2em;
-    margin-top: 20px;
-    color: #aaa;
-  }
-
   .deck {
     font-family: monospace;
     width: 40px;
@@ -73,10 +71,10 @@
     </li>
     <li>{$client.G.hand[playerID]} cards</li>
     <li>
-      <button on:click={client.moves.DrawCard}>Draw Card</button>
+      <button onclick={client.moves.DrawCard}>Draw Card</button>
     </li>
     <li>
-      <button on:click={client.moves.PlayCard}>Play Card</button>
+      <button onclick={client.moves.PlayCard}>Play Card</button>
     </li>
   </div>
 {/if}

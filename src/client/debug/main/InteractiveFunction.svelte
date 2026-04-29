@@ -1,23 +1,23 @@
 <script>
-  export let Activate;
-  export let Deactivate;
-  export let name;
-  export let active;
-  let value;
-  let span;
-
-  import { afterUpdate, createEventDispatcher } from 'svelte';
-  const dispatch = createEventDispatcher();
+  let {
+    Activate,
+    Deactivate,
+    name,
+    active,
+    onsubmit,
+    onerror,
+  } = $props();
+  let span = $state();
+  let value = $state('');
 
   function Submit() {
     try {
-      const value = span.innerText;
       let argArray = new Function(`return [${value}]`)();
-      dispatch('submit', argArray);
+      onsubmit?.(argArray);
     } catch (error) {
-      dispatch('error', error);
+      onerror?.(error);
     }
-    span.innerText = '';
+    value = '';
   }
 
   function OnKeyDown(e) {
@@ -32,7 +32,15 @@
     }
   }
 
-  afterUpdate(() => {
+  function ActivateFromKeyboard(e) {
+    if (e.key == 'Enter' || e.key == ' ') {
+      e.preventDefault();
+      Activate();
+    }
+  }
+
+  $effect(() => {
+    if (!span) return;
     if (active) {
       span.focus();
     } else {
@@ -70,17 +78,30 @@
   }
 </style>
 
-<div class="move" class:active on:click={Activate}>
+<div
+  class="move"
+  class:active
+  onclick={Activate}
+  onkeydown={(e) => {
+    if (e.target === e.currentTarget) ActivateFromKeyboard(e);
+  }}
+  role="button"
+  tabindex="0"
+>
   <span>{name}</span>
   <span>(</span>
   <span
     class="arg-field"
     bind:this={span}
-    on:focus={Activate}
-    on:blur={Deactivate}
-    on:keypress|stopPropagation={() => {}}
-    on:keydown={OnKeyDown}
-    contentEditable
+    bind:textContent={value}
+    aria-label={`${name} arguments`}
+    onfocus={Activate}
+    onblur={Deactivate}
+    onkeypress={(e) => e.stopPropagation()}
+    onkeydown={OnKeyDown}
+    role="textbox"
+    tabindex="0"
+    contenteditable="true"
   ></span>
   <span>)</span>
 </div>

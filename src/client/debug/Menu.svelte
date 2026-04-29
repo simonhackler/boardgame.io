@@ -1,9 +1,5 @@
 <script>
-  export let pane;
-  export let panes;
-
-  import { createEventDispatcher } from 'svelte';
-  const dispatch = createEventDispatcher();
+  let { pane, panes, onchange } = $props();
 </script>
 
 <style>
@@ -58,7 +54,7 @@
     <button
       class="menu-item"
       class:active={pane == key}
-      on:click={() => dispatch('change', key)}>
+      onclick={() => onchange?.(key)}>
       {label}
     </button>
   {/each}

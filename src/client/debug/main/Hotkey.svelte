@@ -1,15 +1,17 @@
 <script>
-  export let value;
-  export let onPress = null;
-  export let label = null;
-  export let disable = false;
+  let {
+    value,
+    onPress = null,
+    label = null,
+    disable = false,
+  } = $props();
 
   import { getContext } from 'svelte';
 
   const { disableHotkeys } = getContext('hotkeys');
 
-  let active = false;
-  let id = `key-${value}`;
+  let active = $state(false);
+  let id = $derived(`key-${value}`);
 
   function Deactivate() {
     active = false;
@@ -71,10 +73,10 @@
   }
 </style>
 
-<svelte:window on:keydown={Keypress} />
+<svelte:window onkeydown={Keypress} />
 
 <div class="key" class:active>
-  <button {id} on:click={Activate} disabled={disable}>{value}</button>
+  <button {id} onclick={Activate} disabled={disable}>{value}</button>
   {#if label}
     <label for={id}>
       {label}

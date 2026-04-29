@@ -1,7 +1,8 @@
 <script>
-  export let metadata;
-  const renderedMetadata =
-    metadata !== undefined ? JSON.stringify(metadata, null, 4) : '';
+  let { metadata } = $props();
+  const renderedMetadata = $derived(
+    metadata !== undefined ? JSON.stringify(metadata, null, 4) : ''
+  );
 </script>
 
 <div>{renderedMetadata}</div>

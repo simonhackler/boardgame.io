@@ -1,5 +1,5 @@
 <script>
-  export let client;
+  let { client } = $props();
 
   import { getContext, onDestroy } from 'svelte';
 
@@ -11,10 +11,10 @@
   import LogEvent from './LogEvent.svelte';
   import MCTS from '../mcts/MCTS.svelte';
 
-  const reducer = CreateGameReducer({ game: client.game });
-  const initialState = client.getInitialState();
-  let { log } = $client;
-  let pinned = null;
+  let reducer = $derived(CreateGameReducer({ game: client.game }));
+  let initialState = $derived(client.getInitialState());
+  let log = $derived($client.log);
+  let pinned = $state(null);
 
   function rewind(logIndex) {
     let state = initialState;
@@ -34,8 +34,7 @@
     return { G: state.G, ctx: state.ctx, plugins: state.plugins };
   }
 
-  function OnLogClick(e) {
-    const { logIndex } = e.detail;
+  function OnLogClick({ logIndex }) {
     const state = rewind(logIndex);
     const renderedLogEntries = log.filter(e => !e.automatic);
     client.overrideGameState(state);
@@ -52,8 +51,7 @@
     }
   }
 
-  function OnMouseEnter(e) {
-    const { logIndex } = e.detail;
+  function OnMouseEnter({ logIndex }) {
     if (pinned === null) {
       const state = rewind(logIndex);
       client.overrideGameState(state);
@@ -81,19 +79,13 @@
     }
   }
 
-  let renderedLogEntries;
-  let turnBoundaries = {};
-  let phaseBoundaries = {};
-
-  $: {
-    log = $client.log;
-    renderedLogEntries = log.filter(e => !e.automatic);
-
+  let renderedLogEntries = $derived(log.filter(e => !e.automatic));
+  let { turnBoundaries, phaseBoundaries } = $derived.by(() => {
     let eventsInCurrentPhase = 0;
     let eventsInCurrentTurn = 0;
 
-    turnBoundaries = {};
-    phaseBoundaries = {};
+    const nextTurnBoundaries = {};
+    const nextPhaseBoundaries = {};
 
     for (let i = 0; i < renderedLogEntries.length; i++) {
       const { action, payload, turn, phase } = renderedLogEntries[i];
@@ -105,7 +97,7 @@
         i == renderedLogEntries.length - 1 ||
         renderedLogEntries[i + 1].turn != turn
       ) {
-        turnBoundaries[i] = eventsInCurrentTurn;
+        nextTurnBoundaries[i] = eventsInCurrentTurn;
         eventsInCurrentTurn = 0;
       }
 
@@ -113,11 +105,16 @@
         i == renderedLogEntries.length - 1 ||
         renderedLogEntries[i + 1].phase != phase
       ) {
-        phaseBoundaries[i] = eventsInCurrentPhase;
+        nextPhaseBoundaries[i] = eventsInCurrentPhase;
         eventsInCurrentPhase = 0;
       }
     }
-  }
+
+    return {
+      turnBoundaries: nextTurnBoundaries,
+      phaseBoundaries: nextPhaseBoundaries,
+    };
+  });
 </script>
 
 <style>
@@ -129,27 +126,27 @@
   }
 </style>
 
-<svelte:window on:keydown={OnKeyDown}/>
+<svelte:window onkeydown={OnKeyDown}/>
 
 <div class="gamelog" class:pinned>
-  {#each renderedLogEntries as { turn }, i}
+  {#each renderedLogEntries as { turn }, i (i)}
     {#if i in turnBoundaries}
       <TurnMarker {turn} numEvents={turnBoundaries[i]} />
     {/if}
   {/each}
 
-  {#each renderedLogEntries as { action, metadata }, i}
+  {#each renderedLogEntries as { action, metadata }, i (i)}
     <LogEvent
       pinned={i === pinned}
       logIndex={i}
-      on:click={OnLogClick}
-      on:mouseenter={OnMouseEnter}
-      on:mouseleave={OnMouseLeave}
+      onclick={OnLogClick}
+      onmouseenter={OnMouseEnter}
+      onmouseleave={OnMouseLeave}
       {action}
       {metadata} />
   {/each}
 
-  {#each renderedLogEntries as { phase }, i}
+  {#each renderedLogEntries as { phase }, i (i)}
     {#if i in phaseBoundaries}
       <PhaseMarker {phase} numEvents={phaseBoundaries[i]} />
     {/if}

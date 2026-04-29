@@ -1,7 +1,6 @@
 <script>
-  export let turn;
-  export let numEvents;
-  const style = `grid-row: span ${numEvents}`;
+  let { turn, numEvents } = $props();
+  const style = $derived(`grid-row: span ${numEvents}`);
 </script>
 
 <style>

@@ -1,33 +1,37 @@
 <script>
-  export let logIndex;
-  export let action;
-  export let pinned;
-  export let metadata;
-  export let metadataComponent;
+  let {
+    logIndex,
+    action,
+    pinned,
+    metadata,
+    metadataComponent,
+    onclick,
+    onmouseenter,
+    onmouseleave,
+  } = $props();
 
   import LogMetadata from './LogMetadata.svelte';
-  import { createEventDispatcher } from 'svelte';
+  let MetadataComponent = $derived(metadataComponent);
 
-  const dispatch = createEventDispatcher();
-
-  const args = action.payload.args;
-  const renderedArgs = Array.isArray(args)
-    ? args.map(arg => JSON.stringify(arg, null, 2)).join(',')
-    : JSON.stringify(args, null, 2) || '';
-  const playerID = action.payload.playerID;
-  let actionType;
-  switch (action.type) {
-    case 'UNDO':
-      actionType = 'undo';
-      break;
-    case 'REDO':
-      actionType = 'redo';
-    case 'GAME_EVENT':
-    case 'MAKE_MOVE':
-    default:
-      actionType = action.payload.type;
-      break;
-  }
+  let args = $derived(action.payload.args);
+  let renderedArgs = $derived(
+    Array.isArray(args)
+      ? args.map(arg => JSON.stringify(arg, null, 2)).join(',')
+      : JSON.stringify(args, null, 2) || ''
+  );
+  let playerID = $derived(action.payload.playerID);
+  let actionType = $derived.by(() => {
+    switch (action.type) {
+      case 'UNDO':
+        return 'undo';
+      case 'REDO':
+        return 'redo';
+      case 'GAME_EVENT':
+      case 'MAKE_MOVE':
+      default:
+        return action.payload.type;
+    }
+  });
 </script>
 
 <style>
@@ -134,15 +138,15 @@
 <button
   class="log-event player{playerID}"
   class:pinned
-  on:click={() => dispatch('click', { logIndex })}
-  on:mouseenter={() => dispatch('mouseenter', { logIndex })}
-  on:focus={() => dispatch('mouseenter', { logIndex })}
-  on:mouseleave={() => dispatch('mouseleave')}
-  on:blur={() => dispatch('mouseleave')}
+  onclick={() => onclick?.({ logIndex })}
+  onmouseenter={() => onmouseenter?.({ logIndex })}
+  onfocus={() => onmouseenter?.({ logIndex })}
+  onmouseleave={() => onmouseleave?.()}
+  onblur={() => onmouseleave?.()}
 >
   <div class="args">{actionType}({renderedArgs})</div>
   {#if metadataComponent}
-    <svelte:component this={metadataComponent} {metadata} />
+    <MetadataComponent {metadata} />
   {:else}
     <LogMetadata {metadata} />
   {/if}

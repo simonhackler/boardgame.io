@@ -1,6 +1,5 @@
 <script>
-  export let client;
-  export let ToggleVisibility;
+  let { client, ToggleVisibility } = $props();
 
   import Hotkey from './Hotkey.svelte';
   import { sync } from '../../../core/action-creators';

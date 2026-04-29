@@ -5,7 +5,6 @@
  * license that can be found in the LICENSE file or at
  * https://opensource.org/licenses/MIT.
  */
-import 'setimmediate';
 import { CreateGameReducer } from '../core/reducer';
 import { Bot } from './bot';
 import type { BotAction } from './bot';
@@ -42,6 +41,10 @@ type Objectives = Record<string, Objective>;
  * the JS event loop (in async mode).
  */
 const CHUNK_SIZE = 25;
+
+function defer(callback: () => void): void {
+  setTimeout(callback, 0);
+}
 
 /**
  * Bot that uses Monte-Carlo Tree Search to find promising moves.
@@ -240,7 +243,7 @@ export class MCTSBot extends Bot {
 
   private backpropagate(
     node: Node,
-    result: { score?: number; draw?: boolean; winner?: PlayerID } = {}
+    result: { score?: number; draw?: boolean; winner?: PlayerID } = {},
   ) {
     node.visits++;
 
@@ -266,7 +269,7 @@ export class MCTSBot extends Bot {
 
   play(
     state: State,
-    playerID: PlayerID
+    playerID: PlayerID,
   ): Promise<{ action: BotAction; metadata: Node }> {
     const root = this.createNode({ state, playerID });
 
@@ -314,7 +317,7 @@ export class MCTSBot extends Bot {
         const asyncIteration = () => {
           if (this.iterationCounter < numIterations) {
             iteration();
-            setImmediate(asyncIteration);
+            defer(asyncIteration);
           } else {
             resolve(getResult());
           }

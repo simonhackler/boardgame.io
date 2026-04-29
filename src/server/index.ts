@@ -39,7 +39,7 @@ interface HttpsOptions {
  */
 export const createServerRunConfig = (
   portOrConfig: number | ServerConfig,
-  callback?: () => void
+  callback?: () => void,
 ): ServerConfig =>
   portOrConfig && typeof portOrConfig === 'object'
     ? {
@@ -49,13 +49,40 @@ export const createServerRunConfig = (
     : { port: portOrConfig as number, callback };
 
 export const getPortFromServer = (
-  server: KoaServer
+  server: KoaServer,
 ): string | number | null => {
   const address = server.address();
   if (typeof address === 'string') return address;
   if (address === null) return null;
   return address.port;
 };
+
+const listen = async (
+  app: ServerTypes.App,
+  port?: number,
+): Promise<KoaServer> =>
+  new Promise<KoaServer>((resolve, reject) => {
+    let server: KoaServer;
+
+    const cleanup = () => {
+      server.off('error', onError);
+    };
+    const onListening = () => {
+      cleanup();
+      resolve(server);
+    };
+    const onError = (error: Error) => {
+      cleanup();
+      reject(error);
+    };
+
+    try {
+      server = app.listen(port, onListening);
+      server.once('error', onError);
+    } catch (error) {
+      reject(error);
+    }
+  });
 
 interface ServerOpts {
   games: Game[];
@@ -113,7 +140,7 @@ export function Server({
       'Server `origins` option is not set.\n' +
         'Since boardgame.io@0.45, CORS is not enabled by default and you must ' +
         'explicitly set the origins that are allowed to connect to the server.\n' +
-        'See https://boardgame.io/documentation/#/api/Server'
+        'See https://boardgame.io/documentation/#/api/Server',
     );
   }
   transport.init(app, games, origins);
@@ -145,18 +172,19 @@ export function Server({
         api.context.db = db;
         api.context.auth = auth;
         configureApp(api, router, apiOrigins);
-        await new Promise<void>((resolve) => {
-          apiServer = api.listen(lobbyConfig.apiPort, () => resolve());
-        });
+        apiServer = await listen(api, lobbyConfig.apiPort);
         if (lobbyConfig.apiCallback) lobbyConfig.apiCallback();
         logger.info(`API serving on ${getPortFromServer(apiServer)}...`);
       }
 
       // Run Game Server (+ API, if necessary).
       let appServer: KoaServer;
-      await new Promise<void>((resolve) => {
-        appServer = app.listen(serverRunConfig.port, () => resolve());
-      });
+      try {
+        appServer = await listen(app, serverRunConfig.port);
+      } catch (error) {
+        if (apiServer) apiServer.close();
+        throw error;
+      }
       if (serverRunConfig.callback) serverRunConfig.callback();
       logger.info(`App serving on ${getPortFromServer(appServer)}...`);
 

@@ -10,7 +10,7 @@ import type { CorsOptions } from 'cors';
 import { createServer as createHttpServer } from 'http';
 import type { ServerOptions as HttpsOptions } from 'https';
 import { createServer as createHttpsServer } from 'https';
-import PQueue from 'p-queue';
+import * as PQueueModule from 'p-queue';
 import { Server as SocketIOServer } from 'socket.io';
 import type {
   ServerOptions as IOServerOptions,
@@ -29,6 +29,32 @@ import { InMemoryPubSub } from './pubsub/in-memory-pub-sub';
 
 const PING_TIMEOUT = 20 * 1e3;
 const PING_INTERVAL = 10 * 1e3;
+type PQueueConstructor = typeof PQueueModule.default;
+type MatchQueue = InstanceType<PQueueConstructor>;
+
+function getPQueueConstructor(): PQueueConstructor {
+  let queueModule: unknown = PQueueModule;
+
+  // Some consumer bundles externalize p-queue through a namespace wrapper
+  // that nests the actual default export under one or more `.default` layers.
+  for (let depth = 0; depth < 3; depth += 1) {
+    if (typeof queueModule === 'function') {
+      return queueModule as PQueueConstructor;
+    }
+
+    if (
+      typeof queueModule !== 'object' ||
+      queueModule === null ||
+      !('default' in queueModule)
+    ) {
+      break;
+    }
+
+    queueModule = (queueModule as { default: unknown }).default;
+  }
+
+  throw new TypeError('Unable to resolve p-queue constructor.');
+}
 
 type IOServer = SocketIOServer;
 type SocketIOApp = Server.App & {
@@ -55,7 +81,7 @@ export const TransportAPI = (
   matchID: string,
   socket: IOSocket,
   filterPlayerView: any,
-  pubSub: GenericPubSub<IntermediateTransportData>
+  pubSub: GenericPubSub<IntermediateTransportData>,
 ): MasterTransport => {
   const send: MasterTransport['send'] = ({ playerID, ...data }) => {
     emit(socket, filterPlayerView(playerID, data));
@@ -91,7 +117,7 @@ interface Client {
 export class SocketIO {
   protected clientInfo: Map<string, Client>;
   protected roomInfo: Map<string, Set<string>>;
-  protected perMatchQueue: Map<string, PQueue>;
+  protected perMatchQueue: Map<string, MatchQueue>;
   private readonly https?: HttpsOptions;
   private readonly socketAdapter: any;
   private readonly socketOpts: IOServerOptions;
@@ -201,12 +227,12 @@ export class SocketIO {
             game,
             app.context.db,
             TransportAPI(matchID, socket, filterPlayerView, this.pubSub),
-            app.context.auth
+            app.context.auth,
           );
 
           const matchQueue = this.getMatchQueue(matchID);
           await matchQueue.add(() =>
-            master.onUpdate(action, stateID, matchID, playerID)
+            master.onUpdate(action, stateID, matchID, playerID),
           );
         });
 
@@ -219,13 +245,13 @@ export class SocketIO {
             matchID,
             socket,
             filterPlayerView,
-            this.pubSub
+            this.pubSub,
           );
           const master = new Master(
             game,
             app.context.db,
             transport,
-            app.context.auth
+            app.context.auth,
           );
 
           const syncResponse = await master.onSync(...args);
@@ -245,13 +271,13 @@ export class SocketIO {
               game,
               app.context.db,
               TransportAPI(matchID, socket, filterPlayerView, this.pubSub),
-              app.context.auth
+              app.context.auth,
             );
             await master.onConnectionChange(
               matchID,
               playerID,
               credentials,
-              false
+              false,
             );
           }
         });
@@ -264,10 +290,10 @@ export class SocketIO {
               game,
               app.context.db,
               TransportAPI(matchID, socket, filterPlayerView, this.pubSub),
-              app.context.auth
+              app.context.auth,
             );
             master.onChatMessage(...args);
-          }
+          },
         );
       });
     }
@@ -278,12 +304,13 @@ export class SocketIO {
    * @param matchID
    * @returns
    */
-  getMatchQueue(matchID: string): PQueue {
+  getMatchQueue(matchID: string): MatchQueue {
     if (!this.perMatchQueue.has(matchID)) {
       // PQueue should process only one action at a time.
+      const PQueue = getPQueueConstructor();
       this.perMatchQueue.set(matchID, new PQueue({ concurrency: 1 }));
     }
-    return this.perMatchQueue.get(matchID);
+    return this.perMatchQueue.get(matchID)!;
   }
 
   /**

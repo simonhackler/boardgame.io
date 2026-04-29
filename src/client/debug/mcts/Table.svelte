@@ -1,40 +1,31 @@
 <script>
-  export let root;
-  export let selectedIndex = null;
+  let {
+    root,
+    selectedIndex = null,
+    onselect,
+    onpreview,
+  } = $props();
 
   import Action from './Action.svelte';
-  import { createEventDispatcher } from 'svelte';
 
-  const dispatch = createEventDispatcher();
-
-  let parents = [];
-  let children = [];
-
-  $: {
-    let t = root;
-    parents = [];
-    while (t.parent) {
-      const parent = t.parent;
-      const { type, args } = t.parentAction.payload;
-      const argsFormatted = (args || []).join(',');
-      const arrowText = `${type}(${argsFormatted})`;
-      parents.push({ parent, arrowText });
-      t = parent;
-    }
-    parents.reverse();
-
-    children = [...root.children]
-                   .sort((a, b) => (a.visits < b.visits ? 1 : -1))
-                   .slice(0, 50);
-  }
+  let children = $derived(
+    [...root.children].sort((a, b) => (a.visits < b.visits ? 1 : -1)).slice(0, 50)
+  );
 
   function Select(node, i) {
-    dispatch('select', { node, selectedIndex: i });
+    onselect?.({ node, selectedIndex: i });
   }
 
   function Preview(node, i) {
     if (selectedIndex === null) {
-      dispatch('preview', { node });
+      onpreview?.({ node });
+    }
+  }
+
+  function SelectFromKeyboard(event, child, i) {
+    if (event.key == 'Enter' || event.key == ' ') {
+      event.preventDefault();
+      Select(child, i);
     }
   }
 </script>
@@ -85,12 +76,17 @@
   </thead>
 
   <tbody>
-  {#each children as child, i}
+  {#each children as child, i (i)}
     <tr class:clickable={children.length > 0}
         class:selected={i === selectedIndex}
-        on:click={() => Select(child, i)}
-        on:mouseout={() => Preview(null, i)}
-        on:mouseover={() => Preview(child, i)}>
+        onblur={() => Preview(null, i)}
+        onclick={() => Select(child, i)}
+        onfocus={() => Preview(child, i)}
+        onkeydown={(event) => SelectFromKeyboard(event, child, i)}
+        onmouseout={() => Preview(null, i)}
+        onmouseover={() => Preview(child, i)}
+        role="button"
+        tabindex="0">
       <td>{child.value}</td>
       <td>{child.visits}</td>
       <td><Action action={child.parentAction}/></td>

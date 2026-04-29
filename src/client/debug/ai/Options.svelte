@@ -1,10 +1,15 @@
 <script>
-  export let bot;
+  let { bot } = $props();
 
-  let values = {};
-  for (let [key, value] of Object.entries(bot.opts())) {
-    values[key] = value.value;
-  }
+  let values = $state({});
+
+  $effect(() => {
+    const nextValues = {};
+    for (let [key, value] of Object.entries(bot.opts())) {
+      nextValues[key] = value.value;
+    }
+    values = nextValues;
+  });
 
   function OnChange() {
     for (let [key, value] of Object.entries(values)) {
@@ -40,9 +45,9 @@
 
     {#if value.range}
       <span class="value">{values[key]}</span>
-      <input id={makeID(key)} type=range bind:value={values[key]} min={value.range.min} max={value.range.max} on:change={OnChange}>
+      <input id={makeID(key)} type=range bind:value={values[key]} min={value.range.min} max={value.range.max} onchange={OnChange}>
     {:else if typeof value.value === 'boolean'}
-      <input id={makeID(key)} type=checkbox bind:checked={values[key]} on:change={OnChange}>
+      <input id={makeID(key)} type=checkbox bind:checked={values[key]} onchange={OnChange}>
     {/if}
   </div>
 {/each}
