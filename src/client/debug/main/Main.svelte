@@ -6,8 +6,7 @@
     ToggleVisibility,
   } = $props();
 
-  import { onDestroy } from 'svelte';
-  import JSONTree from '../json/JSONTree.svelte';
+  import { JsonViewer } from '@kaifronsdal/svelte-json-viewer';
   import ClientSwitcher from './ClientSwitcher.svelte';
   import Move from './Move.svelte';
   import Controls from './Controls.svelte';
@@ -24,51 +23,22 @@
     return r;
   }
 
-  let activeClient = $state(null);
-  let unsubscribe = () => {};
-  let playerID = $state(null);
-  let moves = $state({});
-  let events = $state({});
-  let ctx = $state({});
-  let G = $state({});
-  let shortcuts = $state({});
-
-  function syncClientState(nextClient) {
-    ({ playerID, moves, events } = nextClient);
-    shortcuts = AssignShortcuts(moves, 'mlia');
-  }
-
-  function subscribeToClient(nextClient) {
-    unsubscribe();
-    activeClient = nextClient;
-    syncClientState(nextClient);
-    unsubscribe = nextClient.subscribe((state) => {
-      if (state) {
-        ({ G, ctx } = state);
-      } else {
-        G = {};
-        ctx = {};
-      }
-      syncClientState(nextClient);
-    });
-  }
-
-  $effect(() => {
-    if (client && client !== activeClient) {
-      subscribeToClient(client);
-    }
-  });
-
-  onDestroy(() => {
-    unsubscribe();
-  });
+  let managerState = $derived($clientManager);
+  let activeClient = $derived(managerState.client ?? client);
+  let playerID = $derived(managerState.client?.playerID ?? client.playerID);
+  let moves = $derived(managerState.client?.moves ?? client.moves);
+  let events = $derived(managerState.client?.events ?? client.events);
+  let ctx = $derived($client?.ctx ?? {});
+  let G = $derived($client?.G ?? {});
+  let shortcuts = $derived(AssignShortcuts(moves, 'mlia'));
 </script>
 
 <style>
-  .tree {
-    --json-tree-font-family: monospace;
-    --json-tree-font-size: 14px;
-    --json-tree-null-color: #757575;
+  .tree :global(.json-viewer) {
+    background: transparent;
+    border: 0;
+    font-size: 14px;
+    padding: 0;
   }
 
   .label {
@@ -93,7 +63,7 @@
 
 <section>
   <h3>Controls</h3>
-  <Controls {client} {ToggleVisibility} />
+  <Controls client={activeClient} {ToggleVisibility} />
 </section>
 
 <section>
@@ -140,12 +110,16 @@
 
 <section class="tree">
   <h3 class="label">G</h3>
-  <JSONTree value={G} />
+  <JsonViewer value={G} inlineShortContainers={40} collapseStringsAfterLength={80} />
 </section>
 
 <section class="tree">
   <h3 class="label">ctx</h3>
-  <JSONTree value={SanitizeCtx(ctx)} />
+  <JsonViewer
+    value={SanitizeCtx(ctx)}
+    inlineShortContainers={40}
+    collapseStringsAfterLength={80}
+  />
 </section>
 
-<ClientSwitcher {clientManager} {client} {playerID} {debuggableClients} />
+<ClientSwitcher {clientManager} client={activeClient} {playerID} {debuggableClients} />

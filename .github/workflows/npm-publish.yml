@@ -2,7 +2,7 @@ name: Publish
 
 on:
   push:
-    tags: [ 'v0.[0-9]+.[0-9]+' ]
+    tags: ['v0.[0-9]+.[0-9]+']
 
 jobs:
   publish:
@@ -10,18 +10,16 @@ jobs:
     steps:
       - uses: actions/checkout@v2
 
-      - name: Use Node v12
-        uses: actions/setup-node@v1
-        with:
-          node-version: 12
+      - name: Use Bun
+        uses: oven-sh/setup-bun@v2
 
       - name: Install Dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Run Tests
         run: |
-          npm run lint
-          npm run test
+          bun run lint
+          bun run test
 
       - name: Publish to NPM
         id: publish

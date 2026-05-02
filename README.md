@@ -54,8 +54,8 @@ to ask your questions!
 ### Running examples in this repository
 
 ```sh
-npm install
-npm start
+bun install
+bun start
 ```
 
 The examples can be found in the [examples](examples/) folder.

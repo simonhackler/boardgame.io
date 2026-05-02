@@ -3,7 +3,7 @@
 
   import { getContext, onDestroy } from 'svelte';
 
-  const { secondaryPane } = getContext('secondaryPane');
+  const secondaryPane = getContext('secondaryPane');
 
   import { CreateGameReducer } from '../../../core/reducer';
   import TurnMarker from './TurnMarker.svelte';
@@ -41,12 +41,12 @@
 
     if (pinned == logIndex) {
       pinned = null;
-      secondaryPane.set(null);
+      secondaryPane.clear();
     } else {
       pinned = logIndex;
       const { metadata } = renderedLogEntries[logIndex].action.payload;
       if (metadata) {
-        secondaryPane.set({ component: MCTS, metadata });
+        secondaryPane.set(MCTS, metadata);
       }
     }
   }
@@ -67,7 +67,7 @@
   function Reset() {
     pinned = null;
     client.overrideGameState(null);
-    secondaryPane.set(null);
+    secondaryPane.clear();
   }
 
   onDestroy(Reset);

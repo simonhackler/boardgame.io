@@ -9,6 +9,7 @@ const pkg = require('./package.json');
 const subpackages = require('./subpackages.js');
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+const bundledDependencies = new Set(['@kaifronsdal/svelte-json-viewer']);
 
 const entries = Object.fromEntries([
   ['main', path.resolve(root, 'packages/main.ts')],
@@ -23,7 +24,9 @@ const external = [
   ...new Set([
     ...builtinModules,
     ...builtinModules.map((name) => `node:${name}`),
-    ...Object.keys(pkg.dependencies).filter((name) => name !== 'svelte'),
+    ...Object.keys(pkg.dependencies).filter(
+      (name) => name !== 'svelte' && !bundledDependencies.has(name),
+    ),
     'react',
     'socket.io-client',
   ]),

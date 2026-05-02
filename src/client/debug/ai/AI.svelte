@@ -10,7 +10,7 @@
   import { Step as _Step } from '../../../ai/ai';
   import { getContext, onDestroy } from 'svelte';
 
-  const { secondaryPane } = getContext('secondaryPane');
+  const secondaryPane = getContext('secondaryPane');
 
   const bots = {
     'MCTS': MCTSBot,
@@ -27,19 +27,19 @@
     metadata = m;
 
     if (debug && metadata) {
-      secondaryPane.set({ component: MCTS, metadata });
+      secondaryPane.set(MCTS, metadata);
     }
   }
 
   function OnDebug() {
     if (debug && metadata) {
-      secondaryPane.set({ component: MCTS, metadata });
+      secondaryPane.set(MCTS, metadata);
     } else {
-      secondaryPane.set(null);
+      secondaryPane.clear();
     }
   }
 
-  let bot = $state(null);
+  let selectedBot = $state('MCTS');
 
   function CreateBot(BotConstructor) {
     const nextBot = new BotConstructor({
@@ -51,13 +51,11 @@
     return nextBot;
   }
 
-  $effect(() => {
-    if (client.game.ai && !bot) {
-      bot = CreateBot(MCTSBot);
-    }
-  });
+  function CreateInitialBot() {
+    return client.game.ai ? CreateBot(bots[selectedBot]) : null;
+  }
 
-  let selectedBot = $state('MCTS');
+  let bot = $state(CreateInitialBot());
   let botAction = $state();
   let botActionArgs = $state();
   function ChangeBot() {
@@ -65,7 +63,7 @@
     bot = CreateBot(botConstructor);
     botAction = null;
     metadata = null;
-    secondaryPane.set(null);
+    secondaryPane.clear();
     iterationCounter = 0;
   }
 
@@ -99,7 +97,7 @@
 
   function Exit() {
     client.overrideGameState(null);
-    secondaryPane.set(null);
+    secondaryPane.clear();
     debug = false;
   }
 

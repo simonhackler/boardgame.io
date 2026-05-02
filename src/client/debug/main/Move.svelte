@@ -4,20 +4,20 @@
   import Hotkey from './Hotkey.svelte';
   import InteractiveFunction from './InteractiveFunction.svelte';
   import * as logger from '../../../core/logger';
-  import {getContext} from 'svelte';
+  import { getContext } from 'svelte';
 
-  const {disableHotkeys} = getContext('hotkeys');
+  const hotkeys = getContext('hotkeys');
 
   let error = $state('');
   let active = $state(false);
 
   function Activate() {
-    disableHotkeys.set(true);
+    hotkeys.disabled = true;
     active = true;
   }
 
   function Deactivate() {
-    disableHotkeys.set(false);
+    hotkeys.disabled = false;
     error = '';
     active = false;
   }

@@ -8,7 +8,7 @@
 
   import { getContext } from 'svelte';
 
-  const { disableHotkeys } = getContext('hotkeys');
+  const hotkeys = getContext('hotkeys');
 
   let active = $state(false);
   let id = $derived(`key-${value}`);
@@ -27,7 +27,7 @@
 
   function Keypress(e) {
     if (
-      !$disableHotkeys && !disable &&
+      !hotkeys.disabled && !disable &&
       !e.ctrlKey && !e.metaKey &&
       e.key == value
     ) {

@@ -1,7 +1,6 @@
 <script>
   let { clientManager } = $props();
 
-  import { writable } from 'svelte/store';
   import { setContext } from 'svelte';
   import { crossfade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
@@ -19,13 +18,22 @@
     ai: { label: 'AI', shortcut: 'a', component: AI },
   };
 
-  const disableHotkeys = writable(false);
-  const secondaryPane = writable(null);
+  const hotkeys = $state({ disabled: false });
+  const secondaryPane = $state({ component: null, metadata: null });
   const transitionsDisabled =
     typeof window !== 'undefined' && window.__BGIO_DISABLE_DEBUG_TRANSITIONS__;
 
-  setContext('hotkeys', { disableHotkeys });
-  setContext('secondaryPane', { secondaryPane });
+  setContext('hotkeys', hotkeys);
+  setContext('secondaryPane', {
+    set(component, metadata = null) {
+      secondaryPane.component = component;
+      secondaryPane.metadata = metadata;
+    },
+    clear() {
+      secondaryPane.component = null;
+      secondaryPane.metadata = null;
+    },
+  });
 
   let client = $derived($clientManager.client);
   let debuggableClients = $derived($clientManager.debuggableClients ?? []);
@@ -35,17 +43,16 @@
       : null;
   }
 
-  function InitialVisible() {
-    const initialDebugOpt = GetDebugOpt($clientManager.client);
-    return !initialDebugOpt || !initialDebugOpt.collapseOnLoad;
-  }
-
-  let visible = $state(InitialVisible());
-  let visibleClient = $state($clientManager.client ?? null);
   let debugOpt = $derived(GetDebugOpt(client));
+  let visibilityOverride = $state({ client: null, visible: null });
+  let defaultVisible = $derived(!debugOpt || !debugOpt.collapseOnLoad);
+  let visible = $derived(
+    visibilityOverride.client === client && visibilityOverride.visible !== null
+      ? visibilityOverride.visible
+      : defaultVisible
+  );
   let showToggleButton = $derived(!debugOpt || !debugOpt.hideToggleButton);
-  let secondaryPaneState = $derived($secondaryPane);
-  let SecondaryPane = $derived(secondaryPaneState?.component);
+  let SecondaryPane = $derived(secondaryPane.component);
 
   let paneDiv = $state();
   let pane = $state('main');
@@ -57,15 +64,8 @@
 
   // Toggle debugger visibilty
   function ToggleVisibility() {
-    visible = !visible;
+    visibilityOverride = { client, visible: !visible };
   }
-
-  $effect(() => {
-    if (client && client !== visibleClient) {
-      visibleClient = client;
-      visible = !debugOpt || !debugOpt.collapseOnLoad;
-    }
-  });
 
   function Keypress(e) {
     if (e.key == '.') {
@@ -262,9 +262,9 @@
             {ToggleVisibility}
           />
         </div>
-        {#if secondaryPaneState}
+        {#if secondaryPane.component}
           <div class="secondary-pane">
-            <SecondaryPane metadata={secondaryPaneState.metadata} />
+            <SecondaryPane metadata={secondaryPane.metadata} />
           </div>
         {/if}
       </div>
@@ -298,9 +298,9 @@
             {ToggleVisibility}
           />
         </div>
-        {#if secondaryPaneState}
+        {#if secondaryPane.component}
           <div class="secondary-pane">
-            <SecondaryPane metadata={secondaryPaneState.metadata} />
+            <SecondaryPane metadata={secondaryPane.metadata} />
           </div>
         {/if}
       </div>
