@@ -12,7 +12,7 @@ function TransportAPI(send = jest.fn(), sendAll = jest.fn()) {
 
 function validateNotTransientState(state: any) {
   expect(state).toEqual(
-    expect.not.objectContaining({ transients: expect.anything() })
+    expect.not.objectContaining({ transients: expect.anything() }),
   );
 }
 
@@ -39,7 +39,7 @@ describe('playerView - update', () => {
     const payload = send.mock.calls[0][0];
     const filterPlayerView = getFilterPlayerView(game);
     expect(
-      (filterPlayerView('0', payload).args[1] as SyncInfo).state
+      (filterPlayerView('0', payload).args[1] as SyncInfo).state,
     ).toMatchObject({
       G: { player: '0' },
     });
@@ -61,6 +61,59 @@ describe('playerView - update', () => {
     expect(G_player1.player).toBe('1');
   });
 });
+
+test.each(['0', '1', null])(
+  'sync filters every snapshot for player %s',
+  async (playerID) => {
+    const game: Game = {
+      seed: 'private-seed',
+      setup: () => ({
+        secret: 'hidden',
+        players: { '0': 'hand-zero', '1': 'hand-one' },
+      }),
+      playerView: ({ G, playerID }) => ({ hand: G.players[playerID] }),
+      moves: {
+        change: ({ G }) => {
+          G.secret = 'changed';
+        },
+      },
+    };
+    const db = new InMemory();
+    const send = jest.fn();
+    const master = new Master(game, db, TransportAPI(send));
+    await master.onSync('private', '0');
+    await master.onUpdate(
+      ActionCreators.makeMove('change', [], '0'),
+      0,
+      'private',
+      '0',
+    );
+    await master.onSync('private', playerID);
+    const payload = send.mock.calls.at(-1)[0];
+    const before = JSON.stringify(payload);
+    const result = getFilterPlayerView(game)(playerID, payload)
+      .args[1] as SyncInfo;
+
+    for (const snapshot of [result.state, result.initialState]) {
+      expect(snapshot.G).toEqual({
+        hand:
+          playerID === null
+            ? undefined
+            : `hand-${playerID === '0' ? 'zero' : 'one'}`,
+      });
+      expect(snapshot._undo).toEqual([]);
+      expect(snapshot._redo).toEqual([]);
+      expect(snapshot.deltalog).toBeUndefined();
+      expect(JSON.stringify(snapshot)).not.toContain('private-seed');
+      expect(JSON.stringify(snapshot)).not.toContain('hidden');
+      expect(JSON.stringify(snapshot)).not.toContain('changed');
+    }
+    expect(JSON.stringify(payload)).toBe(before);
+    expect(
+      db.fetch('private', { initialState: true }).initialState.G.secret,
+    ).toBe('hidden');
+  },
+);
 
 describe('playerView - patch', () => {
   const send = jest.fn();
@@ -281,7 +334,7 @@ describe('redactLog', () => {
 
     const payload = send.mock.calls[send.mock.calls.length - 1][0];
     expect(
-      (filterPlayerView('1', payload).args[1] as SyncInfo).log
+      (filterPlayerView('1', payload).args[1] as SyncInfo).log,
     ).toMatchObject([
       {
         action: {
@@ -342,7 +395,7 @@ test('make move args to be secret depends on G via conditional redact', async ()
 
   const payload = send.mock.calls[send.mock.calls.length - 1][0];
   expect(
-    (filterPlayerView('1', payload).args[1] as SyncInfo).log
+    (filterPlayerView('1', payload).args[1] as SyncInfo).log,
   ).toMatchObject([
     {
       action: {
