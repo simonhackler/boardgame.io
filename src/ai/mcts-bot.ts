@@ -7,7 +7,7 @@
  */
 import { CreateGameReducer } from '../core/reducer';
 import { Bot } from './bot';
-import type { BotAction } from './bot';
+import type { BotAction, BotEnumerate } from './bot';
 import type { Game, PlayerID, Ctx, State, Reducer } from '../types';
 
 export interface Node {
@@ -69,7 +69,7 @@ export class MCTSBot extends Bot {
     playoutDepth,
     iterationCallback,
   }: {
-    enumerate: Game['ai']['enumerate'];
+    enumerate?: BotEnumerate;
     seed?: string | number;
     game: Game;
     objectives?: (G: any, ctx: Ctx, playerID?: PlayerID) => Objectives;
@@ -81,7 +81,7 @@ export class MCTSBot extends Bot {
       metadata: Node;
     }) => void;
   }) {
-    super({ enumerate, seed });
+    super({ game, enumerate, seed });
 
     if (objectives === undefined) {
       objectives = () => ({});

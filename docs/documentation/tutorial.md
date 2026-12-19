@@ -610,7 +610,8 @@ capable of playing your game. We need to tell the
 bot what moves are allowed in the game, and it will find moves that
 tend to produce winning results.
 
-To do this, add an `ai` section to the game definition.
+You can [enumerate actions on individual moves](api/Game.md?id=discovering-actions)
+or provide an `ai` section to override the default for the whole game.
 The `enumerate` function should return an array of possible
 moves, so in our case it returns a `clickCell` move for every
 empty cell.

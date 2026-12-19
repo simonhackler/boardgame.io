@@ -203,11 +203,57 @@ export type MoveFn<
   ...args: any[]
 ) => void | G | typeof INVALID_MOVE;
 
+/** Descriptive fields for editors. These do not enforce game rules. */
+export interface EditorMetadata {
+  id?: string;
+  label?: string;
+  description?: string;
+  requirements?: string;
+  effects?: string;
+  stateRefs?: string[];
+  actor?: string;
+}
+
+export interface MoveInput {
+  type: 'string' | 'integer' | 'number' | 'boolean' | 'component' | 'select';
+  label?: string;
+  source?: string;
+  min?: number;
+  max?: number;
+  options?: string[];
+}
+
+export interface LegalAction {
+  move: string;
+  args: unknown[];
+}
+
+export interface MoveQueryContext<G = any> {
+  G: G;
+  ctx: Ctx;
+  playerID: PlayerID;
+}
+
+export type Transition<G = any> = {
+  id?: string;
+  label?: string;
+  description?: string;
+  when?: (context: MoveQueryContext<G>) => boolean;
+} & (
+  | { event: 'setPhase' | 'setStage'; target: string }
+  | { event: 'endStage' | 'endTurn' | 'endPhase' }
+  | { event: 'setActivePlayers'; players: ActivePlayersArg }
+);
+
 export interface LongFormMove<
   G extends any = any,
   PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
 > {
+  metadata?: EditorMetadata;
   move: MoveFn<G, PluginAPIs>;
+  inputs?: Record<string, MoveInput>;
+  enumerate?: (context: MoveQueryContext<G>) => unknown[][];
+  transitions?: Transition<G>[];
   redact?: boolean | ((context: { G: G; ctx: Ctx }) => boolean);
   noLimit?: boolean;
   client?: boolean;
@@ -231,6 +277,7 @@ export interface PhaseConfig<
   G extends any = any,
   PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
 > {
+  metadata?: EditorMetadata;
   start?: boolean;
   next?: ((context: FnContext<G, PluginAPIs>) => string | void) | string;
   onBegin?: (context: FnContext<G, PluginAPIs>) => void | G;
@@ -252,6 +299,7 @@ export interface StageConfig<
   G extends any = any,
   PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
 > {
+  metadata?: EditorMetadata;
   moves?: MoveMap<G, PluginAPIs>;
   next?: string;
 }
@@ -276,6 +324,7 @@ export interface TurnConfig<
   G extends any = any,
   PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
 > {
+  metadata?: EditorMetadata;
   activePlayers?: ActivePlayersArg;
   minMoves?: number;
   maxMoves?: number;
@@ -318,6 +367,7 @@ export interface Game<
   PluginAPIs extends Record<string, unknown> = Record<string, unknown>,
   SetupData extends any = any,
 > {
+  metadata?: EditorMetadata;
   name?: string;
   minPlayers?: number;
   maxPlayers?: number;

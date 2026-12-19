@@ -140,3 +140,109 @@
   deltaState: true,
 }
 ```
+
+## Move inputs, enumeration, and transitions
+
+Long-form moves can describe inputs for a form, list concrete actions for a
+player, and queue an event after the move succeeds. Each feature is optional.
+
+```ts
+import type { Game } from 'boardgame.io';
+import { getAvailableMoves, getLegalActions, INVALID_MOVE } from 'boardgame.io/core';
+
+const game: Game<{ coins: number }> = {
+  setup: () => ({ coins: 5 }),
+  phases: {
+    collect: {
+      start: true,
+      moves: {
+        take: {
+          metadata: {
+            id: 'take-coins',
+            label: 'Take coins',
+            stateRefs: ['coins'],
+          },
+          inputs: { count: { type: 'integer', min: 1, max: 2 } },
+          enumerate: ({ G }) => [1, 2].filter(n => n <= G.coins).map(n => [n]),
+          move: ({ G }, count: number) => {
+            if (![1, 2].includes(count) || count > G.coins) return INVALID_MOVE;
+            G.coins -= count;
+          },
+          transitions: [
+            { event: 'setPhase', target: 'score', when: ({ G }) => G.coins === 0 },
+            { event: 'endTurn', label: 'Next player' },
+          ],
+        },
+      },
+    },
+    score: {},
+  },
+};
+
+// Given the initial G and ctx from a client:
+getAvailableMoves(game, ctx, '0'); // { take: ... }
+getLegalActions(game, G, ctx, '0');
+// [{ move: 'take', args: [1] }, { move: 'take', args: [2] }]
+```
+
+### Describing a move
+
+`Game`, `PhaseConfig`, `TurnConfig`, `StageConfig`, and `LongFormMove` each
+accept `metadata?: EditorMetadata`, for example `metadata: { label: 'Draw' }`.
+Inside `metadata`, `id`, `label`, `description`,
+`requirements`, `effects`, and `actor` are optional strings; `stateRefs` is an
+optional string array. The move's map key remains its dispatch name.
+
+`inputs` is a `Record<string, MoveInput>` keyed by argument name. Each input
+requires a `type`: `string`, `integer`, `number`, `boolean`, `component`, or
+`select`. Optional fields are `label` and `source` (strings), `min` and `max`
+(numbers), and `options` (a string array). A form can use these hints to
+build positional arguments. The engine does not coerce or validate them.
+Check the arguments and the current state in `move`, returning `INVALID_MOVE`
+when necessary.
+
+### Discovering actions
+
+Both helpers accept the game definition or the processed client game.
+They return empty results after game over and for inactive players. A stage's
+`moves` map replaces the phase's map, which in turn replaces the global map.
+An omitted map falls back to the outer scope; an empty map blocks all moves.
+
+- `getAvailableMoves(game, ctx, playerID)` returns the `MoveMap` in scope,
+  including short-form moves and moves with free-form inputs. Treat the
+  returned definitions as read-only.
+- `getLegalActions(game, G, ctx, playerID)` returns `LegalAction[]` from
+  the in-scope moves that define `enumerate({ G, ctx, playerID })`. Return
+  one positional argument array per action, `[[]]` for one action with no
+  arguments, or `[]` for none. This query does not run moves or infer actions
+  from input descriptors. Keep enumerators pure.
+
+When any move defines `enumerate`, the engine uses `getLegalActions` as the
+default bot enumerator. `new RandomBot({ game })` and `new MCTSBot({ game })`
+also support it. An explicit `game.ai.enumerate` takes precedence for bots,
+as does a bot's own `enumerate` option. Neither changes `getLegalActions`.
+
+### Queuing a transition
+
+After a successful move, the engine checks `transitions` in array order
+before `turn.onMove`. A pure `when({ G, ctx, playerID })` sees the move's
+final `G`, whether the move mutated it or returned a replacement, and the
+move's original `ctx`. Only the first matching transition queues an event.
+Omit `when` for an unconditional fallback. No match queues nothing, and
+`INVALID_MOVE` skips all predicates.
+
+Each `Transition<G>` can include `id`, `label`, and `description` strings.
+Use one of these event shapes:
+
+| `event` | Additional field |
+| --- | --- |
+| `setPhase`, `setStage` | `target: string` |
+| `endPhase`, `endStage`, `endTurn` | None |
+| `setActivePlayers` | `players: ActivePlayersArg` |
+
+Direct `events.*` calls inside the move are queued first. Transitions use
+the same [event queue](events.md), so normal hooks, move limits, and checks
+for an already-ended turn or phase still apply.
+
+Import the TypeScript types from `boardgame.io` and the runtime helpers from
+`boardgame.io/core`.

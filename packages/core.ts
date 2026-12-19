@@ -11,6 +11,8 @@ import { GameMethod } from '../src/core/game-methods';
 import { ActivePlayers, TurnOrder, Stage } from '../src/core/turn-order';
 import { PlayerView } from '../src/core/player-view';
 
+export { getAvailableMoves, getLegalActions } from '../src/core/moves';
+
 export {
   ActivePlayers,
   GameMethod,

@@ -7,17 +7,24 @@
  */
 
 import { makeMove, gameEvent } from '../core/action-creators';
+import { getLegalActions } from '../core/moves';
 import { alea } from '../plugins/random/random.alea';
 import type { AleaState } from '../plugins/random/random.alea';
 import type { ActionShape, Game, Ctx, PlayerID, State } from '../types';
 
 export type BotAction = ActionShape.GameEvent | ActionShape.MakeMove;
+export type BotEnumerate = NonNullable<Game['ai']>['enumerate'];
+
+type BotOptions = { seed?: string | number } & (
+  | { game: Game; enumerate?: BotEnumerate }
+  | { game?: Game; enumerate: BotEnumerate }
+);
 
 /**
  * Base class that bots can extend.
  */
 export abstract class Bot {
-  private enumerateFn: Game['ai']['enumerate'];
+  private enumerateFn: BotEnumerate;
   private seed?: string | number;
   protected iterationCounter: number;
   private _opts: Record<
@@ -29,14 +36,11 @@ export abstract class Bot {
   >;
   private prngstate?: AleaState;
 
-  constructor({
-    enumerate,
-    seed,
-  }: {
-    enumerate: Game['ai']['enumerate'];
-    seed?: string | number;
-  }) {
-    this.enumerateFn = enumerate;
+  constructor({ game, enumerate, seed }: BotOptions) {
+    this.enumerateFn =
+      enumerate ??
+      game.ai?.enumerate ??
+      ((G, ctx, playerID) => getLegalActions(game, G, ctx, playerID));
     this.seed = seed;
     this.iterationCounter = 0;
     this._opts = {};
@@ -44,7 +48,7 @@ export abstract class Bot {
 
   abstract play(
     state: State,
-    playerID: PlayerID
+    playerID: PlayerID,
   ): Promise<{ action: BotAction; metadata?: any }>;
 
   addOpt({

@@ -12,6 +12,7 @@ import type { INVALID_MOVE } from './constants';
 import type { ActionPayload, Game, Move, LongFormMove, State } from '../types';
 import * as logging from './logger';
 import { GameMethod } from './game-methods';
+import { getLegalActions } from './moves';
 
 type ProcessedGame = Game & {
   flow: ReturnType<typeof Flow>;
@@ -19,7 +20,7 @@ type ProcessedGame = Game & {
   pluginNames: string[];
   processMove: (
     state: State,
-    action: ActionPayload.MakeMove
+    action: ActionPayload.MakeMove,
   ) => State | typeof INVALID_MOVE;
 };
 
@@ -70,10 +71,23 @@ export function ProcessGameConfig(game: Game | ProcessedGame): ProcessedGame {
   }
 
   const flow = Flow(game);
+  let ai = game.ai;
+  if (
+    !ai?.enumerate &&
+    [...Object.values(game.moves), ...Object.values(flow.moveMap)].some(
+      (move) => IsLongFormMove(move) && move.enumerate,
+    )
+  ) {
+    ai = {
+      ...ai,
+      enumerate: (G, ctx, playerID) => getLegalActions(game, G, ctx, playerID),
+    };
+  }
 
   return {
     ...game,
 
+    ai,
     flow,
 
     moveNames: flow.moveNames as string[],
@@ -81,14 +95,17 @@ export function ProcessGameConfig(game: Game | ProcessedGame): ProcessedGame {
     pluginNames: game.plugins.map((p) => p.name) as string[],
 
     processMove: (state: State, action: ActionPayload.MakeMove) => {
-      let moveFn = flow.getMove(state.ctx, action.type, action.playerID);
-
-      if (IsLongFormMove(moveFn)) {
-        moveFn = moveFn.move;
-      }
+      const move = flow.getMove(state.ctx, action.type, action.playerID);
+      const longForm = IsLongFormMove(move);
+      const moveFn = longForm ? move.move : move;
 
       if (moveFn instanceof Function) {
-        const fn = plugins.FnWrap(moveFn, GameMethod.MOVE, game.plugins);
+        const fn = plugins.FnWrap(
+          moveFn,
+          GameMethod.MOVE,
+          game.plugins,
+          longForm ? move.transitions : undefined,
+        );
         let args = [];
         if (action.args !== undefined) {
           args = Array.isArray(action.args) ? action.args : [action.args];

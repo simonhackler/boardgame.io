@@ -20,7 +20,9 @@ import type {
   Plugin,
   ActionShape,
   PlayerID,
+  Transition,
 } from '../types';
+import { withTransitions } from '../core/moves';
 import { error } from '../core/logger';
 import type { GameMethod } from '../core/game-methods';
 
@@ -41,7 +43,7 @@ const DEFAULT_PLUGINS = [...CORE_PLUGINS, PluginEvents];
 export const ProcessAction = (
   state: State,
   action: ActionShape.Plugin,
-  opts: PluginOpts
+  opts: PluginOpts,
 ): State => {
   // TODO(#723): Extend error handling to plugins.
   opts.game.plugins
@@ -93,18 +95,24 @@ export const GetAPIs = ({ plugins }: PartialGameState) =>
  * @param methodToWrap - The move function or hook to apply the plugins to.
  * @param methodType - The type of the move or hook being wrapped.
  * @param plugins - The list of plugins.
+ * @param transitions - Ordered move events evaluated on the wrapped result.
  */
 export const FnWrap = (
   methodToWrap: AnyFn,
   methodType: GameMethod,
-  plugins: Plugin[]
+  plugins: Plugin[],
+  transitions?: Transition[],
 ) => {
-  return [...CORE_PLUGINS, ...plugins, PluginEvents]
+  const wrapped = [...CORE_PLUGINS, ...plugins]
     .filter((plugin) => plugin.fnWrap !== undefined)
     .reduce(
       (method: AnyFn, { fnWrap }: Plugin) => fnWrap(method, methodType),
-      methodToWrap
+      methodToWrap,
     );
+  return PluginEvents.fnWrap(
+    transitions?.length ? withTransitions(wrapped, transitions) : wrapped,
+    methodType,
+  );
 };
 
 /**
@@ -112,7 +120,7 @@ export const FnWrap = (
  */
 export const Setup = (
   state: PartialGameState,
-  opts: PluginOpts
+  opts: PluginOpts,
 ): PartialGameState => {
   [...DEFAULT_PLUGINS, ...opts.game.plugins]
     .filter((plugin) => plugin.setup !== undefined)
@@ -143,7 +151,7 @@ export const Setup = (
  */
 export const Enhance = <S extends State | PartialGameState>(
   state: S,
-  opts: PluginOpts & { playerID: PlayerID }
+  opts: PluginOpts & { playerID: PlayerID },
 ): S => {
   [...DEFAULT_PLUGINS, ...opts.game.plugins]
     .filter((plugin) => plugin.api !== undefined)
@@ -255,7 +263,7 @@ export const NoClient = (state: State, opts: PluginOpts): boolean => {
  */
 const IsInvalid = (
   state: State,
-  opts: PluginOpts
+  opts: PluginOpts,
 ): false | { plugin: string; message: string } => {
   const firstInvalidReturn = [...DEFAULT_PLUGINS, ...opts.game.plugins]
     .filter((plugin) => plugin.isInvalid !== undefined)
@@ -296,7 +304,7 @@ export const FlushAndValidate = (state: State, opts: PluginOpts) => {
  */
 export const PlayerView = (
   { G, ctx, plugins = {} }: State,
-  { game, playerID }: PluginOpts & { playerID: PlayerID }
+  { game, playerID }: PluginOpts & { playerID: PlayerID },
 ) => {
   [...DEFAULT_PLUGINS, ...game.plugins].forEach(({ name, playerView }) => {
     if (!playerView) return;

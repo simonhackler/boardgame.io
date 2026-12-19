@@ -29,8 +29,10 @@ import type {
   PhaseConfig,
   PlayerID,
   Move,
+  MoveMap,
 } from '../types';
 import { GameMethod } from './game-methods';
+import { getScopedMoves, isPlayerActive } from './moves';
 import { supportDeprecatedMoveLimit } from './backwards-compatibility';
 
 /**
@@ -73,7 +75,7 @@ export function Flow({
 
   phaseMap[''] = {};
 
-  const moveMap = {};
+  const moveMap: MoveMap = {};
   const moveNames = new Set();
   let startingPhase = null;
 
@@ -81,7 +83,7 @@ export function Flow({
 
   const HookWrapper = (
     hook: (context: FnContext) => any,
-    hookType: GameMethod
+    hookType: GameMethod,
   ) => {
     const withPlugins = plugin.FnWrap(hook, hookType, plugins);
     return (state: State & { playerID?: PlayerID }) => {
@@ -207,7 +209,7 @@ export function Flow({
       automatic?: boolean;
       playerID?: PlayerID;
       force?: boolean;
-    }[]
+    }[],
   ): State {
     const phasesEnded = new Set();
     const turnsEnded = new Set();
@@ -370,7 +372,7 @@ export function Flow({
       state,
       currentPlayer,
       phaseConfig.turn,
-      arg
+      arg,
     );
     ctx = newCtx;
 
@@ -490,7 +492,7 @@ export function Flow({
 
   function EndPhase(
     state: State,
-    { arg, next, turn: initialTurn, automatic }: any
+    { arg, next, turn: initialTurn, automatic }: any,
   ): State {
     // End the turn first.
     state = EndTurn(state, { turn: initialTurn, force: true, automatic: true });
@@ -526,7 +528,7 @@ export function Flow({
 
   function EndTurn(
     state: State,
-    { arg, next, turn: initialTurn, force, automatic, playerID }: any
+    { arg, next, turn: initialTurn, force, automatic, playerID }: any,
   ): State {
     // This is not the turn that EndTurn was originally
     // called for. The turn was probably ended some other way.
@@ -545,7 +547,7 @@ export function Flow({
       currentPlayerMoves < phaseConfig.turn.minMoves
     ) {
       logging.info(
-        `cannot end turn before making ${phaseConfig.turn.minMoves} moves`
+        `cannot end turn before making ${phaseConfig.turn.minMoves} moves`,
       );
       return state;
     }
@@ -590,7 +592,7 @@ export function Flow({
 
   function EndStage(
     state: State,
-    { arg, next, automatic, playerID }: any
+    { arg, next, automatic, playerID }: any,
   ): State {
     playerID = playerID || state.ctx.currentPlayer;
 
@@ -631,7 +633,7 @@ export function Flow({
       currentPlayerMoves < _activePlayersMinMoves[playerID]
     ) {
       logging.info(
-        `cannot end stage before making ${_activePlayersMinMoves[playerID]} moves`
+        `cannot end stage before making ${_activePlayersMinMoves[playerID]} moves`,
       );
       return state;
     }
@@ -669,52 +671,11 @@ export function Flow({
     return { ...state, ctx, deltalog };
   }
 
-  /**
-   * Retrieves the relevant move that can be played by playerID.
-   *
-   * If ctx.activePlayers is set (i.e. one or more players are in some stage),
-   * then it attempts to find the move inside the stages config for
-   * that turn. If the stage for a player is '', then the player is
-   * allowed to make a move (as determined by the phase config), but
-   * isn't restricted to a particular set as defined in the stage config.
-   *
-   * If not, it then looks for the move inside the phase.
-   *
-   * If it doesn't find the move there, it looks at the global move definition.
-   *
-   * @param {object} ctx
-   * @param {string} name
-   * @param {string} playerID
-   */
+  const moveScopes = { phases: phaseMap, turn, moves };
+
   function GetMove(ctx: Ctx, name: string, playerID: PlayerID): null | Move {
-    const phaseConfig = GetPhase(ctx);
-    const stages = phaseConfig.turn.stages;
-    const { activePlayers } = ctx;
-
-    if (
-      activePlayers &&
-      activePlayers[playerID] !== undefined &&
-      activePlayers[playerID] !== Stage.NULL &&
-      stages[activePlayers[playerID]] !== undefined &&
-      stages[activePlayers[playerID]].moves !== undefined
-    ) {
-      // Check if moves are defined for the player's stage.
-      const stage = stages[activePlayers[playerID]];
-      const moves = stage.moves;
-      if (name in moves) {
-        return moves[name];
-      }
-    } else if (phaseConfig.moves) {
-      // Check if moves are defined for the current phase.
-      if (name in phaseConfig.moves) {
-        return phaseConfig.moves[name];
-      }
-    } else if (name in moves) {
-      // Check for the move globally.
-      return moves[name];
-    }
-
-    return null;
+    const scoped = getScopedMoves(moveScopes, ctx, playerID);
+    return Object.hasOwn(scoped, name) ? scoped[name] : null;
   }
 
   function ProcessMove(state: State, action: ActionPayload.MakeMove): State {
@@ -766,7 +727,7 @@ export function Flow({
   function SetActivePlayersEvent(
     state: State,
     _playerID: PlayerID,
-    arg: ActivePlayersArg
+    arg: ActivePlayersArg,
   ): State {
     return Process(state, [{ fn: UpdateActivePlayers, arg }]);
   }
@@ -774,7 +735,7 @@ export function Flow({
   function SetPhaseEvent(
     state: State,
     _playerID: PlayerID,
-    newPhase: string
+    newPhase: string,
   ): State {
     return Process(state, [
       {
@@ -860,15 +821,12 @@ export function Flow({
     return eventHandlers[type](
       state,
       playerID,
-      ...(Array.isArray(args) ? args : [args])
+      ...(Array.isArray(args) ? args : [args]),
     );
   }
 
   function IsPlayerActive(_G: any, ctx: Ctx, playerID: PlayerID): boolean {
-    if (ctx.activePlayers) {
-      return playerID in ctx.activePlayers;
-    }
-    return ctx.currentPlayer === playerID;
+    return isPlayerActive(ctx, playerID);
   }
 
   return {
