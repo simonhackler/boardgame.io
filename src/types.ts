@@ -212,6 +212,23 @@ export interface EditorMetadata {
   effects?: string;
   stateRefs?: string[];
   actor?: string;
+  /** Designer-owned intent. Clear needsReview after reconciling the implementation. */
+  rules?: Partial<
+    Record<
+      | 'setup'
+      | 'playerView'
+      | 'onBegin'
+      | 'onMove'
+      | 'onEnd'
+      | 'endIf'
+      | 'next'
+      | 'order'
+      | 'move'
+      | 'enumerate'
+      | 'when',
+      { text: string; needsReview?: boolean }
+    >
+  >;
 }
 
 export interface MoveInput {
@@ -236,6 +253,7 @@ export interface MoveQueryContext<G = any> {
 
 export type Transition<G = any> = {
   id?: string;
+  metadata?: EditorMetadata;
   label?: string;
   description?: string;
   when?: (context: MoveQueryContext<G>) => boolean;
