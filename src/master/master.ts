@@ -10,7 +10,7 @@ import {
   CreateGameReducer,
   TransientHandlingMiddleware,
 } from '../core/reducer';
-import { ProcessGameConfig, IsLongFormMove } from '../core/game';
+import { ProcessGameConfig, allowsStaleStateID } from '../core/game';
 import { UNDO, REDO, MAKE_MOVE } from '../core/action-types';
 import { createStore, applyMiddleware } from 'redux';
 import * as logging from '../core/logger';
@@ -246,12 +246,7 @@ export class Master {
       return;
     }
 
-    // Check if action's stateID is different than store's stateID
-    // and if move does not have ignoreStaleStateID truthy.
-    if (
-      state._stateID !== stateID &&
-      !(move && IsLongFormMove(move) && move.ignoreStaleStateID)
-    ) {
+    if (state._stateID !== stateID && !allowsStaleStateID(move)) {
       logging.error(
         `invalid stateID, was=[${stateID}], expected=[${state._stateID}]` +
           ` - playerID=[${playerID}] - action[${action.payload.type}]`

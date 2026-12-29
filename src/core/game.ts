@@ -129,3 +129,8 @@ export function ProcessGameConfig(game: Game | ProcessedGame): ProcessedGame {
 export function IsLongFormMove(move: Move): move is LongFormMove {
   return move instanceof Object && (move as LongFormMove).move !== undefined;
 }
+
+/** Whether the currently scoped move opts out of strict state ID matching. */
+export function allowsStaleStateID(move: Move | null): boolean {
+  return !!move && IsLongFormMove(move) && move.ignoreStaleStateID === true;
+}
