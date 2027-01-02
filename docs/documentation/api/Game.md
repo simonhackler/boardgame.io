@@ -187,11 +187,19 @@ getLegalActions(game, G, ctx, '0');
 
 ### Describing a move
 
-`Game`, `PhaseConfig`, `TurnConfig`, `StageConfig`, and `LongFormMove` each
+`Game`, `PhaseConfig`, `TurnConfig`, `StageConfig`, `LongFormMove`, and `Transition` each
 accept `metadata?: EditorMetadata`, for example `metadata: { label: 'Draw' }`.
 Inside `metadata`, `id`, `label`, `description`,
 `requirements`, `effects`, and `actor` are optional strings; `stateRefs` is an
 optional string array. The move's map key remains its dispatch name.
+
+`metadata.rules` stores plain-language specifications beside their implementations.
+For example, `rules: { onBegin: { text: 'Deal five cards.', needsReview: true } }`
+records a change that the implementation owner still needs to review. Each entry
+has a `text` string and an optional `needsReview` flag. Supported keys are `setup`,
+`playerView`, `onBegin`, `onMove`, `onEnd`, `endIf`, `next`, `order`, `move`,
+`enumerate`, and `when`. The engine never executes these descriptions or treats
+them as predicates.
 
 `inputs` is a `Record<string, MoveInput>` keyed by argument name. Each input
 requires a `type`: `string`, `integer`, `number`, `boolean`, `component`, or
